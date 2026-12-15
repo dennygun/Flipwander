@@ -65,6 +65,20 @@
     .flip-anim-prev {
       animation: flipInPrev 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
+    @keyframes flipInUp {
+      0% { opacity: 0; transform: perspective(1200px) rotateX(10deg) translateY(28px); }
+      100% { opacity: 1; transform: perspective(1200px) rotateX(0deg) translateY(0); }
+    }
+    @keyframes flipInDown {
+      0% { opacity: 0; transform: perspective(1200px) rotateX(-10deg) translateY(-28px); }
+      100% { opacity: 1; transform: perspective(1200px) rotateX(0deg) translateY(0); }
+    }
+    .flip-anim-up {
+      animation: flipInUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .flip-anim-down {
+      animation: flipInDown 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
     .magazine-shadow {
       box-shadow: 0 10px 30px -10px rgba(20, 20, 20, 0.12), 0 1px 3px rgba(20, 20, 20, 0.06);
     }
@@ -89,51 +103,54 @@
 
   <!-- Top Masthead & Controls -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-flip-rule">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <!-- Brand + Trip Switcher -->
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="flex items-center gap-2 shrink-0 cursor-pointer" id="brandHomeBtn">
-          <div class="w-8 h-8 bg-flip-red text-white flex items-center justify-center font-editorial font-extrabold text-lg rounded-sm shadow-sm">F</div>
-          <span class="font-editorial font-bold text-xl tracking-tight hidden sm:inline">FlipWander</span>
-        </div>
-        <span class="text-flip-rule hidden sm:inline">|</span>
-        <div class="relative min-w-0">
-          <select id="tripSelect" aria-label="Select Trip" class="bg-flip-paper border border-flip-rule rounded-md px-2.5 py-1.5 text-sm font-medium text-flip-ink focus:outline-none focus:ring-2 focus:ring-flip-red/30 max-w-[170px] sm:max-w-[240px] truncate cursor-pointer"></select>
-        </div>
-        <button id="newTripBtn" class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1.5 rounded-md border border-flip-rule hover:border-flip-ink transition-colors shrink-0">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">New Trip</span>
-        </button>
-        <button id="topRouteMapsBtn" class="hidden sm:inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-md border border-flip-rule hover:border-flip-red hover:text-flip-red transition-colors shrink-0">
-          <i data-lucide="route" class="w-3.5 h-3.5"></i> Route Maps
-        </button>
+    <!-- Row 1: Brand & Account/Sync Actions -->
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 shrink-0 cursor-pointer" id="brandHomeBtn">
+        <div class="w-8 h-8 bg-flip-red text-white flex items-center justify-center font-editorial font-extrabold text-lg rounded-sm shadow-sm">F</div>
+        <span class="font-editorial font-bold text-lg sm:text-xl tracking-tight">FlipWander</span>
       </div>
 
-      <!-- Right Actions: Invite, Maps Key, User Profile -->
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="installAppBtn" class="hidden items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-md bg-flip-dark text-white hover:bg-neutral-800 transition-colors">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="installAppBtn" class="hidden items-center gap-1 text-xs font-semibold px-2 py-1.5 rounded-md bg-flip-dark text-white hover:bg-neutral-800 transition-colors">
           <i data-lucide="download" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Install</span>
         </button>
-        <button id="inviteBtn" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-md bg-flip-red text-white hover:bg-red-700 transition-colors shadow-sm">
+        <button id="inviteBtn" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-md bg-flip-red text-white hover:bg-red-700 transition-colors shadow-sm">
           <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Invite</span>
         </button>
-        <button id="settingsBtn" title="Sync & Maps Settings" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-flip-rule hover:bg-flip-paper transition-colors text-xs font-semibold text-flip-muted hover:text-flip-ink">
+        <button id="settingsBtn" title="Sync & Maps Settings" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-md border border-flip-rule hover:bg-flip-paper transition-colors text-xs font-semibold text-flip-muted hover:text-flip-ink">
           <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
           <span>Sync</span>
         </button>
-        <button id="authBtn" class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-flip-rule hover:border-flip-ink bg-white transition-colors">
+        <button id="authBtn" class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full border border-flip-rule hover:border-flip-ink bg-white transition-colors">
           <span id="authAvatar" class="w-6 h-6 rounded-full bg-flip-dark text-white text-xs font-bold flex items-center justify-center">G</span>
-          <span id="authName" class="text-xs font-semibold max-w-[90px] truncate">Sign In</span>
+          <span id="authName" class="text-xs font-semibold max-w-[72px] sm:max-w-[100px] truncate">Sign In</span>
         </button>
       </div>
     </div>
 
-    <!-- Navigation Tabs -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 border-t border-flip-rule/60 flex items-center justify-between overflow-x-auto">
+    <!-- Row 2: Trip Switcher Bar (Mobile-friendly, never collides with Sync/Invite) -->
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 border-t border-flip-rule/60 flex items-center gap-2 bg-flip-paper/50">
+      <select id="tripSelect" aria-label="Select Trip" class="flex-1 min-w-0 bg-white border border-flip-rule rounded-md px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-flip-ink focus:outline-none focus:ring-2 focus:ring-flip-red/30 truncate cursor-pointer"></select>
+      <button id="newTripBtn" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-md bg-white border border-flip-rule hover:border-flip-ink transition-colors shrink-0">
+        <i data-lucide="plus" class="w-3.5 h-3.5 text-flip-red"></i>
+        <span>New Trip</span>
+      </button>
+      <button id="topRouteMapsBtn" class="hidden sm:inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-md bg-white border border-flip-rule hover:border-flip-red hover:text-flip-red transition-colors shrink-0">
+        <i data-lucide="route" class="w-3.5 h-3.5"></i>
+        <span>Route Maps</span>
+      </button>
+    </div>
+
+    <!-- Row 3: Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 border-t border-flip-rule/60 flex items-center justify-between overflow-x-auto">
       <nav class="flex items-center gap-1 sm:gap-2 py-1.5" id="mainNav">
         <button data-view="flip" class="nav-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors">
-          <i data-lucide="book-open" class="w-4 h-4"></i> Magazine Flip
+          <i data-lucide="book-open" class="w-4 h-4"></i> Book Mode
+        </button>
+        <button data-view="edit" class="nav-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors">
+          <i data-lucide="pencil-line" class="w-4 h-4"></i> Edit Itinerary
         </button>
         <button data-view="grid" class="nav-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors">
           <i data-lucide="layout-grid" class="w-4 h-4"></i> Overview Grid
@@ -723,14 +740,15 @@
       try {
         if (statusEl) statusEl.textContent = "Syncing to cloud...";
         lastPushNonce = "p_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
-        await fbDb.collection("users").doc(state.user.uid).set({
+        const cleanPayload = JSON.parse(JSON.stringify({
           trips: compactTripsForCloud(state.trips),
           activeTripId: state.activeTripId,
           activeDayIndex: state.activeDayIndex,
           activeView: state.activeView,
           pushNonce: lastPushNonce,
           updatedAt: new Date().toISOString()
-        }, { merge: true });
+        }));
+        await fbDb.collection("users").doc(state.user.uid).set(cleanPayload, { merge: true });
         if (statusEl) statusEl.textContent = `Live Synced (${state.user.name})`;
       } catch (err) {
         console.warn("Firestore push error:", err);
@@ -756,7 +774,25 @@
       try { return localStorage.getItem(key); } catch (e) { return null; }
     }
     function safeSetStorage(key, val) {
-      try { localStorage.setItem(key, val); return true; } catch (e) { return false; }
+      try {
+        localStorage.setItem(key, val);
+        return true;
+      } catch (e) {
+        // Clear old bloated keys except config/last_user and retry once
+        try {
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(STORAGE_KEY_PREFIX) && k !== key && !k.endsWith("firebase_config") && !k.endsWith("last_user")) {
+              localStorage.removeItem(k);
+            }
+          }
+          localStorage.setItem(key, val);
+          return true;
+        } catch (err2) {
+          console.warn("Storage quota error:", err2);
+          return false;
+        }
+      }
     }
 
     function getUserStorageKey(email) {
@@ -1122,6 +1158,11 @@
       document.getElementById("tripTitle").textContent = trip.title;
       document.getElementById("tripSubtitle").textContent = trip.subtitle;
       document.getElementById("tripCollabBadge").textContent = `${trip.collaborators.length} Collaborators`;
+      const isBookMode = state.activeView === "flip";
+      const addHeroBtn = document.getElementById("addStopHeroBtn");
+      const delTripBtn = document.getElementById("deleteTripBtn");
+      if (addHeroBtn) addHeroBtn.style.display = isBookMode ? "none" : "";
+      if (delTripBtn) delTripBtn.style.display = isBookMode ? "none" : "";
 
       const totalStops = trip.days.reduce((acc, d) => acc + d.stops.length, 0);
       const totalTransitMin = trip.days.reduce((acc, d) => acc + getDayTransitTotal(d).totalMin, 0);
@@ -1136,6 +1177,8 @@
       const container = document.getElementById("viewContainer");
       if (state.activeView === "flip") {
         renderFlipView(container);
+      } else if (state.activeView === "edit") {
+        renderEditView(container);
       } else if (state.activeView === "grid") {
         renderGridView(container);
       } else if (state.activeView === "map") {
@@ -1151,12 +1194,89 @@
     // =========================================================================
     // 5. MAGAZINE FLIP VIEW (FLIPBOARD-STYLE SPREAD)
     // =========================================================================
+    function attachFluidSwipe(el) {
+      if (!el) return;
+      let startX = 0;
+      let startY = 0;
+      let deltaX = 0;
+      let deltaY = 0;
+      let atTopAtStart = false;
+      let atBottomAtStart = false;
+      let tracking = false;
+
+      el.addEventListener("touchstart", (e) => {
+        if (e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        deltaX = 0;
+        deltaY = 0;
+        atTopAtStart = window.scrollY <= 16;
+        atBottomAtStart = (window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 28);
+        tracking = true;
+        el.style.transition = "none";
+      }, { passive: true });
+
+      el.addEventListener("touchmove", (e) => {
+        if (!tracking || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+        const isMobile = window.innerWidth < 768;
+
+        if (isMobile) {
+          deltaY = dy;
+          // Vertical Flipboard-style feedback only when at bottom (swiping up) or at top (swiping down)
+          if (dy < -12 && atBottomAtStart) {
+            const clamped = Math.max(-75, dy * 0.4);
+            el.style.transform = `translateY(${clamped}px) rotateX(${clamped * -0.06}deg)`;
+          } else if (dy > 12 && atTopAtStart) {
+            const clamped = Math.min(75, dy * 0.4);
+            el.style.transform = `translateY(${clamped}px) rotateX(${clamped * -0.06}deg)`;
+          }
+        } else {
+          if (Math.abs(dy) > Math.abs(dx) * 1.2) {
+            tracking = false;
+            el.style.transform = "";
+            return;
+          }
+          deltaX = dx;
+          const clamped = Math.max(-90, Math.min(90, dx * 0.45));
+          el.style.transform = `translateX(${clamped}px) rotateY(${clamped * -0.05}deg)`;
+        }
+      }, { passive: true });
+
+      const finishSwipe = () => {
+        if (!tracking) return;
+        tracking = false;
+        el.style.transition = "transform 0.22s ease";
+        el.style.transform = "";
+        const isMobile = window.innerWidth < 768;
+        if (isMobile) {
+          if (deltaY < -55 && atBottomAtStart) {
+            flipDay(1);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          } else if (deltaY > 55 && atTopAtStart) {
+            flipDay(-1);
+          }
+        } else {
+          if (deltaX < -55) {
+            flipDay(1);
+          } else if (deltaX > 55) {
+            flipDay(-1);
+          }
+        }
+      };
+
+      el.addEventListener("touchend", finishSwipe, { passive: true });
+      el.addEventListener("touchcancel", finishSwipe, { passive: true });
+    }
+
     function renderFlipView(container) {
       const trip = getActiveTrip();
       const dayIdx = Math.min(state.activeDayIndex, Math.max(0, trip.days.length - 1));
       const day = trip.days[dayIdx];
       const transitSummary = getDayTransitTotal(day);
-      const animClass = state.flipDirection === "prev" ? "flip-anim-prev" : "flip-anim-next";
+      const isMobileView = window.innerWidth < 768;
+      const animClass = isMobileView ? (state.flipDirection === "prev" ? "flip-anim-down" : "flip-anim-up") : (state.flipDirection === "prev" ? "flip-anim-prev" : "flip-anim-next");
 
       const dayPills = trip.days.map((d, i) => `
         <button data-day-idx="${i}" class="day-pill px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
@@ -1167,16 +1287,16 @@
       `).join("");
 
       const stopsHtml = day.stops.length === 0
-        ? `<div class="bg-white border border-dashed border-flip-rule rounded-xl p-8 text-center">
-             <p class="font-editorial text-lg font-bold mb-1">Blank Magazine Page</p>
-             <p class="text-sm text-flip-muted mb-4">Add your first stop to start building Day ${dayIdx + 1}'s spread.</p>
-             <button id="emptyAddStopBtn" class="px-4 py-2 rounded-md bg-flip-dark text-white text-xs font-semibold">Add First Stop</button>
+        ? `<div class="bg-white border border-flip-rule rounded-xl p-8 text-center magazine-shadow">
+             <p class="font-editorial text-xl font-bold mb-1">Blank Chapter</p>
+             <p class="text-sm text-flip-muted mb-4">Exit Book Mode to add stops to Day ${dayIdx + 1}.</p>
+             <button id="emptyExitBookBtn" class="px-4 py-2 rounded-md bg-flip-dark text-white text-xs font-semibold">Exit Book Mode to Edit</button>
            </div>`
         : day.stops.map((stop, idx) => {
             const nextStop = day.stops[idx + 1];
             const leg = nextStop ? estimateLegTransit(stop, nextStop, stop.transitModeToNext || "transit") : null;
             const imgBlock = stop.image
-              ? `<div class="relative h-48 sm:h-56 bg-neutral-200 overflow-hidden">
+              ? `<div class="relative h-52 sm:h-64 bg-neutral-200 overflow-hidden">
                    <img src="${escapeHtml(stop.image)}" alt="${escapeHtml(stop.name)}" class="w-full h-full object-cover" />
                    <span class="absolute top-3 left-3 bg-flip-dark/85 text-white text-[11px] font-bold px-2.5 py-1 rounded-sm uppercase tracking-wider">Stop 0${idx + 1} · ${escapeHtml(stop.category)}</span>
                  </div>`
@@ -1185,54 +1305,32 @@
                  </div>`;
 
             const transitCard = leg ? `
-              <div class="my-3 ml-5 pl-5 border-l-2 border-dashed border-flip-red/40">
-                <div class="bg-white border border-flip-rule rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+              <div class="my-3 ml-4 sm:ml-6 pl-4 border-l-2 border-dashed border-flip-red/40">
+                <div class="bg-white border border-flip-rule rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
                   <div class="flex items-center gap-2.5">
                     <div class="w-8 h-8 rounded-full bg-red-50 text-flip-red flex items-center justify-center shrink-0">
-                      <i data-lucide="${leg.iconName}" class="w-4 h-4"></i>
+                      <i data-lucide="${leg.gmapsMode === 'walking' ? 'footprints' : leg.gmapsMode === 'driving' ? 'car' : 'train-front'}" class="w-4 h-4"></i>
                     </div>
                     <div>
-                      <div class="text-xs font-bold text-flip-ink">${escapeHtml(leg.routeDescription)} <span class="text-flip-red font-semibold">(${leg.minutes} min · ${leg.distanceKm} km)</span></div>
-                      <div class="text-[11px] text-flip-muted">Departs ${escapeHtml(stop.name)} at ${leg.departStr} → Arrives ${escapeHtml(nextStop.name)} at ${leg.arriveStr}</div>
+                      <div class="text-xs font-bold text-flip-ink">${leg.minutes} min · ${leg.distanceKm} km <span class="font-normal text-flip-muted">via ${leg.label}</span></div>
+                      <div class="text-[11px] text-flip-muted">To ${escapeHtml(nextStop.name)}</div>
                     </div>
                   </div>
-                  <div class="flex items-center gap-1.5">
-                    <select data-stop-id="${stop.id}" class="transit-mode-select text-[11px] font-semibold bg-flip-paper border border-flip-rule rounded px-2 py-1 cursor-pointer">
-                      <option value="transit" ${stop.transitModeToNext === "transit" ? "selected" : ""}>🚇 Transit</option>
-                      <option value="drive" ${stop.transitModeToNext === "drive" ? "selected" : ""}>🚗 Drive</option>
-                      <option value="walk" ${stop.transitModeToNext === "walk" ? "selected" : ""}>🚶 Walk</option>
-                    </select>
-                    <button data-edit-transit="${stop.id}" title="Set Bus or Train from Google Maps" class="p-1.5 rounded border border-flip-rule bg-flip-paper hover:bg-white text-flip-muted hover:text-flip-ink" aria-label="Edit transit details">
-                      <i data-lucide="pencil" class="w-3 h-3"></i>
-                    </button>
-                    <a href="${leg.googleMapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded bg-flip-dark text-white hover:bg-neutral-800 transition-colors">
-                      <span>Google Maps</span>
-                      <i data-lucide="external-link" class="w-3 h-3"></i>
-                    </a>
-                  </div>
+                  <a href="${leg.googleMapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded bg-flip-dark text-white hover:bg-neutral-800 transition-colors">
+                    <span>Google Maps</span>
+                    <i data-lucide="external-link" class="w-3 h-3"></i>
+                  </a>
                 </div>
               </div>
             ` : "";
 
             return `
-              <article class="bg-white border border-flip-rule rounded-xl overflow-hidden magazine-shadow card-hover">
+              <article class="bg-white border border-flip-rule rounded-xl overflow-hidden magazine-shadow">
                 ${imgBlock}
-                <div class="p-5">
-                  <div class="flex items-start justify-between gap-3">
-                    <div>
-                      <div class="text-xs font-semibold text-flip-red mb-0.5">${formatMinutes24h(parseTimeToMinutes(stop.time))}–${formatMinutes24h(parseTimeToMinutes(stop.time) + (Number(stop.durationMin) || 60))} (${Number(stop.durationMin) || 60} min stay) · ${formatCost(trip, stop.cost)}</div>
-                      <h3 class="font-editorial text-xl font-bold text-flip-dark">${escapeHtml(stop.name)}</h3>
-                      ${stop.summary ? `<p class="text-xs text-flip-muted mt-0.5 leading-snug">${escapeHtml(stop.summary)}</p>` : ""}
-                    </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                      ${idx > 0 ? `<button data-move-up="${stop.id}" title="Move Up" class="p-1.5 rounded hover:bg-flip-paper text-flip-muted hover:text-flip-ink"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i></button>` : ""}
-                      ${idx < day.stops.length - 1 ? `<button data-move-down="${stop.id}" title="Move Down" class="p-1.5 rounded hover:bg-flip-paper text-flip-muted hover:text-flip-ink"><i data-lucide="arrow-down" class="w-3.5 h-3.5"></i></button>` : ""}
-                      <button data-edit-stop="${stop.id}" title="Edit Stop" class="p-1.5 rounded hover:bg-flip-paper text-flip-muted hover:text-flip-ink"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-                      <button data-delete-stop="${stop.id}" title="Remove Stop" class="p-1.5 rounded hover:bg-red-50 text-flip-muted hover:text-flip-red"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                    </div>
-                  </div>
-                  <p class="text-sm text-flip-muted mt-2 leading-relaxed border-l-2 border-flip-rule pl-3 italic">${escapeHtml(stop.notes || "No editorial notes added yet.")}</p>
-                  ${leg ? `<div class="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-medium bg-flip-paper border border-flip-rule px-2.5 py-1 rounded text-flip-ink"><i data-lucide="route" class="w-3 h-3 text-flip-red"></i> Next leg: <strong>${escapeHtml(leg.routeDescription)}</strong></div>` : ""}
+                <div class="p-5 sm:p-6">
+                  <div class="text-xs font-semibold text-flip-red mb-1">${escapeHtml(stop.time)} · ${formatCost(trip, stop.cost)}</div>
+                  <h3 class="font-editorial text-xl sm:text-2xl font-bold text-flip-dark">${escapeHtml(stop.name)}</h3>
+                  <p class="text-sm text-flip-muted mt-2.5 leading-relaxed border-l-2 border-flip-rule pl-3 italic">${escapeHtml(stop.notes || "")}</p>
                 </div>
               </article>
               ${transitCard}
@@ -1240,29 +1338,32 @@
           }).join("");
 
       container.innerHTML = `
-        <!-- Flip Navigation Bar -->
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <div class="flex items-center gap-2 flex-wrap">
+        <!-- Book Mode Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-1.5 flex-wrap">
             ${dayPills}
-            <button id="addDayBtn" class="px-3 py-1.5 rounded-full text-xs font-semibold border border-dashed border-flip-rule text-flip-muted hover:text-flip-ink hover:border-flip-ink transition-colors">+ Add Day</button>
           </div>
           <div class="flex items-center gap-2">
-            <button id="prevSpreadBtn" ${dayIdx === 0 ? "disabled" : ""} class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-white border border-flip-rule text-xs font-semibold disabled:opacity-40 hover:border-flip-ink transition-colors">
-              <i data-lucide="chevron-left" class="w-4 h-4"></i> Flip Back
+            <button id="exitBookModeBtn" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-white border border-flip-rule text-xs font-semibold text-flip-ink hover:border-flip-red hover:text-flip-red transition-colors">
+              <i data-lucide="pencil-line" class="w-3.5 h-3.5"></i> Edit Mode
             </button>
-            <span class="text-xs font-semibold text-flip-muted px-1">Page ${dayIdx + 1} of ${trip.days.length}</span>
-            <button id="nextSpreadBtn" ${dayIdx === trip.days.length - 1 ? "disabled" : ""} class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-flip-dark text-white text-xs font-semibold disabled:opacity-40 hover:bg-neutral-800 transition-colors">
-              Flip Next <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            <button id="prevSpreadBtn" ${dayIdx === 0 ? "disabled" : ""} class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white border border-flip-rule text-xs font-semibold disabled:opacity-40 hover:border-flip-ink transition-colors">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <span class="text-xs font-semibold text-flip-muted">Page ${dayIdx + 1}/${trip.days.length}</span>
+            <button id="nextSpreadBtn" ${dayIdx === trip.days.length - 1 ? "disabled" : ""} class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-flip-dark text-white text-xs font-semibold disabled:opacity-40 hover:bg-neutral-800 transition-colors">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
           </div>
         </div>
 
-        <!-- 2-Page Magazine Spread -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 ${animClass}">
-          <!-- Left Page: Editorial Lead & Transit Summary -->
+        <p class="sm:hidden text-[11px] text-center text-flip-muted mb-3">Swipe up at bottom to flip next · Swipe down at top to flip back</p>
+
+        <!-- Pure Read-Only Book Spread (Swipeable) -->
+        <div id="bookSpreadContainer" class="grid grid-cols-1 lg:grid-cols-12 gap-6 ${animClass}">
           <aside class="lg:col-span-4 space-y-4">
-            <div class="bg-white border border-flip-rule rounded-xl p-6 magazine-shadow sticky top-36">
-              <div class="text-[11px] font-bold uppercase tracking-widest text-flip-red mb-2">Day 0${dayIdx + 1} Dispatch</div>
+            <div class="bg-white border border-flip-rule rounded-xl p-6 magazine-shadow lg:sticky lg:top-44">
+              <div class="text-[11px] font-bold uppercase tracking-widest text-flip-red mb-2">Chapter 0${dayIdx + 1} · Book Mode</div>
               <h2 class="font-editorial text-2xl sm:text-3xl font-extrabold text-flip-dark leading-tight mb-3">${escapeHtml(day.title)}</h2>
               <p class="text-sm text-flip-muted leading-relaxed mb-5">${escapeHtml(day.editorialNote)}</p>
 
@@ -1275,19 +1376,9 @@
                   <span class="text-flip-muted">Est. Transit Time</span>
                   <span class="font-bold text-flip-red">${transitSummary.totalMin} min (${transitSummary.totalKm} km)</span>
                 </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-flip-muted">Google Maps Mode</span>
-                  <span class="font-semibold">${state.googleMapsApiKey ? "API Key Active" : "Smart Urban Est. + Deep Links"}</span>
-                </div>
               </div>
 
-              <div class="mt-5 pt-4 border-t border-flip-rule flex flex-col gap-2">
-                <button id="spreadAddStopBtn" class="w-full py-2 rounded-md bg-flip-dark text-white text-xs font-semibold hover:bg-neutral-800 transition-colors flex items-center justify-center gap-1.5">
-                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Stop to Day ${dayIdx + 1}
-                </button>
-                <button id="syncTransitBtn" class="w-full py-2 rounded-md bg-red-50 border border-red-200 text-flip-red text-xs font-semibold hover:bg-red-100 transition-colors flex items-center justify-center gap-1.5">
-                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Fetch Google Maps Bus/Train
-                </button>
+              <div class="mt-5 pt-4 border-t border-flip-rule">
                 <button id="openDayMapBtn" class="w-full py-2 rounded-md bg-flip-paper border border-flip-rule text-flip-ink text-xs font-semibold hover:border-flip-ink transition-colors flex items-center justify-center gap-1.5">
                   <i data-lucide="map" class="w-3.5 h-3.5"></i> View Day Route on Map
                 </button>
@@ -1295,18 +1386,21 @@
             </div>
           </aside>
 
-          <!-- Right Page: Story Cards + Transit Connectors -->
           <section class="lg:col-span-8">
             ${stopsHtml}
-            <div class="mt-4">
-              <button id="bottomAddStopBtn" class="w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-flip-rule bg-white hover:border-flip-red hover:bg-red-50/30 text-flip-ink text-sm font-semibold transition-colors flex items-center justify-center gap-2 magazine-shadow">
-                <i data-lucide="plus-circle" class="w-4 h-4 text-flip-red"></i>
-                <span>Add Place to Day ${dayIdx + 1}</span>
-              </button>
-            </div>
+            ${dayIdx < trip.days.length - 1 ? `
+              <div class="mt-5 md:hidden">
+                <button id="mobileBottomFlipNextBtn" class="w-full py-3.5 px-4 rounded-xl bg-flip-dark text-white text-sm font-semibold flex items-center justify-center gap-2 magazine-shadow active:scale-[0.99] transition-transform">
+                  <span>Flip Up to Day ${dayIdx + 2}</span>
+                  <i data-lucide="arrow-up" class="w-4 h-4"></i>
+                </button>
+              </div>
+            ` : ""}
           </section>
         </div>
       `;
+
+      attachFluidSwipe(document.getElementById("bookSpreadContainer"));
 
       container.querySelectorAll(".day-pill").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -1322,6 +1416,179 @@
       const nextBtn = document.getElementById("nextSpreadBtn");
       if (prevBtn) prevBtn.addEventListener("click", () => flipDay(-1));
       if (nextBtn) nextBtn.addEventListener("click", () => flipDay(1));
+      const mobileBottomFlipNextBtn = document.getElementById("mobileBottomFlipNextBtn");
+      if (mobileBottomFlipNextBtn) mobileBottomFlipNextBtn.addEventListener("click", () => {
+        flipDay(1);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      const exitBtn = document.getElementById("exitBookModeBtn");
+      if (exitBtn) exitBtn.addEventListener("click", () => {
+        state.activeView = "edit";
+        saveState();
+        renderHeaderAndHero();
+        renderActiveView();
+      });
+
+      const emptyExitBtn = document.getElementById("emptyExitBookBtn");
+      if (emptyExitBtn) emptyExitBtn.addEventListener("click", () => {
+        state.activeView = "edit";
+        saveState();
+        renderHeaderAndHero();
+        renderActiveView();
+      });
+
+      const openDayMapBtn = document.getElementById("openDayMapBtn");
+      if (openDayMapBtn) openDayMapBtn.addEventListener("click", () => {
+        state.activeView = "map";
+        saveState();
+        renderHeaderAndHero();
+        renderActiveView();
+      });
+    }
+
+    function renderEditView(container) {
+      const trip = getActiveTrip();
+      const dayIdx = Math.min(state.activeDayIndex, Math.max(0, trip.days.length - 1));
+      const day = trip.days[dayIdx];
+      const transitSummary = getDayTransitTotal(day);
+
+      const dayPills = trip.days.map((d, i) => `
+        <button data-day-idx="${i}" class="day-pill px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+          i === dayIdx
+            ? "bg-flip-red text-white shadow-sm"
+            : "bg-white border border-flip-rule text-flip-muted hover:text-flip-ink"
+        }">Day ${i + 1}</button>
+      `).join("");
+
+      const stopsHtml = day.stops.length === 0
+        ? `<div class="bg-white border border-dashed border-flip-rule rounded-xl p-8 text-center">
+             <p class="font-editorial text-lg font-bold mb-1">No Stops Yet</p>
+             <p class="text-sm text-flip-muted mb-4">Add your first stop to start building Day ${dayIdx + 1}.</p>
+             <button id="emptyAddStopBtn" class="px-4 py-2 rounded-md bg-flip-dark text-white text-xs font-semibold">Add First Stop</button>
+           </div>`
+        : day.stops.map((stop, idx) => {
+            const nextStop = day.stops[idx + 1];
+            const leg = nextStop ? estimateLegTransit(stop, nextStop, stop.transitModeToNext || "transit") : null;
+            const imgBlock = stop.image
+              ? `<div class="relative h-40 sm:h-48 bg-neutral-200 overflow-hidden">
+                   <img src="${escapeHtml(stop.image)}" alt="${escapeHtml(stop.name)}" class="w-full h-full object-cover" />
+                   <span class="absolute top-3 left-3 bg-flip-dark/85 text-white text-[11px] font-bold px-2.5 py-1 rounded-sm uppercase tracking-wider">Stop 0${idx + 1} · ${escapeHtml(stop.category)}</span>
+                 </div>`
+              : `<div class="px-5 pt-4 flex items-center justify-between">
+                   <span class="bg-flip-paper border border-flip-rule text-flip-ink text-[11px] font-bold px-2.5 py-1 rounded-sm uppercase tracking-wider">Stop 0${idx + 1} · ${escapeHtml(stop.category)}</span>
+                 </div>`;
+
+            const transitCard = leg ? `
+              <div class="my-3 ml-5 pl-5 border-l-2 border-dashed border-flip-red/40">
+                <div class="bg-white border border-flip-rule rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-full bg-red-50 text-flip-red flex items-center justify-center shrink-0">
+                      <i data-lucide="${leg.gmapsMode === 'walking' ? 'footprints' : leg.gmapsMode === 'driving' ? 'car' : 'train-front'}" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                      <div class="text-xs font-bold text-flip-ink">${leg.minutes} min · ${leg.distanceKm} km <span class="font-normal text-flip-muted">via ${leg.label}</span></div>
+                      <div class="text-[11px] text-flip-muted">To ${escapeHtml(nextStop.name)}</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <select data-stop-id="${stop.id}" class="transit-mode-select text-[11px] font-semibold bg-flip-paper border border-flip-rule rounded px-2 py-1 cursor-pointer">
+                      <option value="transit" ${stop.transitModeToNext === "transit" ? "selected" : ""}>🚇 Transit</option>
+                      <option value="drive" ${stop.transitModeToNext === "drive" ? "selected" : ""}>🚗 Drive</option>
+                      <option value="walk" ${stop.transitModeToNext === "walk" ? "selected" : ""}>🚶 Walk</option>
+                    </select>
+                    <a href="${leg.googleMapsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded bg-flip-dark text-white hover:bg-neutral-800 transition-colors">
+                      <span>Google Maps</span>
+                      <i data-lucide="external-link" class="w-3 h-3"></i>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ` : "";
+
+            return `
+              <article class="bg-white border border-flip-rule rounded-xl overflow-hidden magazine-shadow">
+                ${imgBlock}
+                <div class="p-5">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <div class="text-xs font-semibold text-flip-red mb-0.5">${escapeHtml(stop.time)} · ${formatCost(trip, stop.cost)}</div>
+                      <h3 class="font-editorial text-xl font-bold text-flip-dark">${escapeHtml(stop.name)}</h3>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      ${idx > 0 ? `<button data-move-up="${stop.id}" title="Move Up" class="p-1.5 rounded hover:bg-flip-paper text-flip-muted hover:text-flip-ink"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i></button>` : ""}
+                      ${idx < day.stops.length - 1 ? `<button data-move-down="${stop.id}" title="Move Down" class="p-1.5 rounded hover:bg-flip-paper text-flip-muted hover:text-flip-ink"><i data-lucide="arrow-down" class="w-3.5 h-3.5"></i></button>` : ""}
+                      <button data-edit-stop="${stop.id}" title="Edit Stop" class="p-1.5 rounded hover:bg-flip-paper text-flip-muted hover:text-flip-ink"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                      <button data-delete-stop="${stop.id}" title="Remove Stop" class="p-1.5 rounded hover:bg-red-50 text-flip-muted hover:text-flip-red"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                  </div>
+                  <p class="text-sm text-flip-muted mt-2 leading-relaxed border-l-2 border-flip-rule pl-3 italic">${escapeHtml(stop.notes || "No editorial notes added yet.")}</p>
+                </div>
+              </article>
+              ${transitCard}
+            `;
+          }).join("");
+
+      container.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${dayPills}
+            <button id="addDayBtn" class="px-3 py-1.5 rounded-full text-xs font-semibold border border-dashed border-flip-rule text-flip-muted hover:text-flip-ink hover:border-flip-ink transition-colors">+ Add Day</button>
+          </div>
+          <button id="backToBookBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-flip-dark text-white text-xs font-semibold hover:bg-neutral-800 transition-colors">
+            <i data-lucide="book-open" class="w-3.5 h-3.5"></i> View in Book Mode
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <aside class="lg:col-span-4 space-y-4">
+            <div class="bg-white border border-flip-rule rounded-xl p-6 magazine-shadow lg:sticky lg:top-44">
+              <div class="text-[11px] font-bold uppercase tracking-widest text-flip-red mb-2">Editing Day 0${dayIdx + 1}</div>
+              <h2 class="font-editorial text-2xl font-extrabold text-flip-dark leading-tight mb-3">${escapeHtml(day.title)}</h2>
+              <p class="text-sm text-flip-muted leading-relaxed mb-4">${escapeHtml(day.editorialNote)}</p>
+              <div class="border-t border-flip-rule pt-4 space-y-2 text-xs mb-4">
+                <div class="flex items-center justify-between">
+                  <span class="text-flip-muted">Planned Stops</span>
+                  <span class="font-bold">${day.stops.length} places</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-flip-muted">Est. Transit Time</span>
+                  <span class="font-bold text-flip-red">${transitSummary.totalMin} min (${transitSummary.totalKm} km)</span>
+                </div>
+              </div>
+              <button id="spreadAddStopBtn" class="w-full py-2 rounded-md bg-flip-dark text-white text-xs font-semibold hover:bg-neutral-800 transition-colors flex items-center justify-center gap-1.5">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Stop to Day ${dayIdx + 1}
+              </button>
+            </div>
+          </aside>
+
+          <section class="lg:col-span-8">
+            ${stopsHtml}
+            <div class="mt-4">
+              <button id="bottomAddStopBtn" class="w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-flip-rule bg-white hover:border-flip-red hover:bg-red-50/30 text-flip-ink text-sm font-semibold transition-colors flex items-center justify-center gap-2 magazine-shadow">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-flip-red"></i>
+                <span>Add Place to Day ${dayIdx + 1}</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      `;
+
+      container.querySelectorAll(".day-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.activeDayIndex = parseInt(btn.dataset.dayIdx, 10);
+          saveState();
+          renderActiveView();
+        });
+      });
+
+      const backToBookBtn = document.getElementById("backToBookBtn");
+      if (backToBookBtn) backToBookBtn.addEventListener("click", () => {
+        state.activeView = "flip";
+        saveState();
+        renderHeaderAndHero();
+        renderActiveView();
+      });
 
       const addDayBtn = document.getElementById("addDayBtn");
       if (addDayBtn) addDayBtn.addEventListener("click", addNewDay);
@@ -1329,27 +1596,11 @@
       const spreadAddStopBtn = document.getElementById("spreadAddStopBtn");
       if (spreadAddStopBtn) spreadAddStopBtn.addEventListener("click", () => openAddStopModal(dayIdx));
 
-      const bottomAddStopBtn = document.getElementById("bottomAddStopBtn");
-      if (bottomAddStopBtn) bottomAddStopBtn.addEventListener("click", () => openAddStopModal(dayIdx));
-
       const emptyAddStopBtn = document.getElementById("emptyAddStopBtn");
       if (emptyAddStopBtn) emptyAddStopBtn.addEventListener("click", () => openAddStopModal(dayIdx));
 
-      const syncTransitBtn = document.getElementById("syncTransitBtn");
-      if (syncTransitBtn) syncTransitBtn.addEventListener("click", () => syncDayWithGoogleMaps(dayIdx));
-
-      const openDayMapBtn = document.getElementById("openDayMapBtn");
-      if (openDayMapBtn) openDayMapBtn.addEventListener("click", () => {
-        state.activeView = "map";
-        state.mapScope = dayIdx;
-        saveState();
-        renderHeaderAndHero();
-        renderActiveView();
-      });
-
-      container.querySelectorAll("[data-edit-transit]").forEach(btn => {
-        btn.addEventListener("click", () => openEditTransitModal(dayIdx, btn.dataset.editTransit));
-      });
+      const bottomAddStopBtn = document.getElementById("bottomAddStopBtn");
+      if (bottomAddStopBtn) bottomAddStopBtn.addEventListener("click", () => openAddStopModal(dayIdx));
 
       container.querySelectorAll(".transit-mode-select").forEach(sel => {
         sel.addEventListener("change", () => {
