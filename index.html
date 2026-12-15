@@ -121,9 +121,14 @@
         <button id="fbTabDaily" class="py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap text-flip-muted hover:text-flip-dark">Daily Edition</button>
         <button id="fbTabTrip" class="py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap text-flip-muted hover:text-flip-dark truncate max-w-[130px]"></button>
       </div>
-      <button id="fbTopMenuBtn" title="Trip Menu" class="p-1.5 text-flip-muted hover:text-flip-dark shrink-0">
-        <i data-lucide="more-vertical" class="w-4 h-4"></i>
-      </button>
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="fbShareBtn" title="Share Trip" class="p-1.5 text-flip-red hover:bg-red-50 rounded-md">
+          <i data-lucide="share-2" class="w-4 h-4"></i>
+        </button>
+        <button id="fbTopMenuBtn" title="New Trip" class="p-1.5 text-flip-muted hover:text-flip-dark">
+          <i data-lucide="more-vertical" class="w-4 h-4"></i>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -372,10 +377,11 @@
       if (typeof CompressionStream !== "undefined") {
         try {
           const cs = new CompressionStream("deflate-raw");
+          const compPromise = new Response(cs.readable).arrayBuffer();
           const writer = cs.writable.getWriter();
-          await writer.write(bytes);
-          await writer.close();
-          const compBuf = await new Response(cs.readable).arrayBuffer();
+          writer.write(bytes);
+          writer.close();
+          const compBuf = await compPromise;
           return "#tripz=" + bytesToUrlB64(new Uint8Array(compBuf));
         } catch (e) {}
       }
@@ -387,10 +393,11 @@
         const bytes = urlB64ToBytes(hashStr.slice(7));
         if (typeof DecompressionStream !== "undefined") {
           const ds = new DecompressionStream("deflate-raw");
+          const decompPromise = new Response(ds.readable).arrayBuffer();
           const writer = ds.writable.getWriter();
-          await writer.write(bytes);
-          await writer.close();
-          const decompBuf = await new Response(ds.readable).arrayBuffer();
+          writer.write(bytes);
+          writer.close();
+          const decompBuf = await decompPromise;
           const jsonStr = new TextDecoder().decode(new Uint8Array(decompBuf));
           return hydrateSharedTrip(JSON.parse(jsonStr));
         }
@@ -4201,6 +4208,8 @@
         renderHeaderAndHero();
         renderActiveView();
       });
+      const fbShareBtn = document.getElementById("fbShareBtn");
+      if (fbShareBtn) fbShareBtn.addEventListener("click", openInviteModal);
       if (fbTopMenuBtn) fbTopMenuBtn.addEventListener("click", openNewTripModal);
       document.getElementById("inviteBtn").addEventListener("click", openInviteModal);
       document.getElementById("settingsBtn").addEventListener("click", openSettingsModal);
