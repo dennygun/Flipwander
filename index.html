@@ -1271,6 +1271,241 @@
     // =========================================================================
     // 5. MAGAZINE FLIP VIEW (FLIPBOARD-STYLE SPREAD)
     // =========================================================================
+    function buildBookPageInnerHtml(trip, pageIdx) {
+      const maxPage = getMaxBookPage(trip);
+      const pIdx = Math.max(0, Math.min(pageIdx, maxPage));
+      const buildSmallDayCard = (d, globalDayIdx) => {
+        const firstImg = (d.stops.find(st => st.image) || {}).image || trip.coverImage || IMG_TOKYO_COVER;
+        const transit = getDayTransitTotal(d);
+        return `
+          <article data-cover-day="${globalDayIdx}" class="cover-day-tile cursor-pointer bg-white overflow-hidden card-hover flex flex-col h-full min-h-0">
+            <div class="flex-1 min-h-0 bg-neutral-200 overflow-hidden relative">
+              <img src="${escapeHtml(firstImg)}" alt="${escapeHtml(d.title)}" class="w-full h-full object-cover" />
+              <span class="absolute top-2 left-2 bg-black/75 text-white text-[10px] font-bold px-2 py-0.5 uppercase tracking-wider">Day ${globalDayIdx + 1}</span>
+            </div>
+            <div class="p-2.5 sm:p-3 shrink-0 flex flex-col justify-between bg-white">
+              <h3 class="font-editorial text-sm sm:text-base font-bold text-flip-dark leading-snug line-clamp-2">“${escapeHtml(d.title)}”</h3>
+              <div class="mt-1.5 text-[11px] text-flip-muted flex items-center justify-between">
+                <span>${d.stops.length} places · ${transit.totalMin}m</span>
+                <span class="font-bold text-flip-ink">⋮</span>
+              </div>
+            </div>
+          </article>
+        `;
+      };
+
+      let topHeroHtml = "";
+      let bottomGridHtml = "";
+
+      if (pIdx === 0) {
+        const firstTwo = trip.days.slice(0, 2);
+        const dayCards = firstTwo.map((d, i) => buildSmallDayCard(d, i)).join("");
+        topHeroHtml = `
+          <div class="flex-1 min-h-0 relative bg-neutral-900 overflow-hidden">
+            <img src="${escapeHtml(trip.coverImage || IMG_TOKYO_COVER)}" alt="${escapeHtml(trip.title)}" class="w-full h-full object-cover" />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/20"></div>
+
+            <div class="absolute top-4 left-4 w-11 h-11 bg-flip-red text-white flex items-center justify-center font-editorial font-extrabold text-2xl shadow-lg">F</div>
+            <div class="absolute top-4 right-4 flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-md bg-black/45 backdrop-blur text-white text-[11px] font-bold tracking-wide">Page 1/${maxPage + 1}</span>
+              <button id="coverQuickSyncBtn" title="Sync &amp; Settings" class="w-9 h-9 rounded-md bg-black/45 backdrop-blur text-white flex items-center justify-center hover:bg-black/70">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 text-white">
+              <div class="text-[11px] uppercase tracking-widest font-bold text-red-300 mb-1">${escapeHtml(trip.dates)}</div>
+              <h1 class="font-editorial text-2xl sm:text-4xl font-extrabold leading-tight mb-1.5">“${escapeHtml(trip.title)}”</h1>
+              <div class="flex items-center justify-between gap-2 text-xs text-white/85">
+                <span class="truncate">${escapeHtml(trip.subtitle)}</span>
+                ${maxPage > 0 ? `<button id="coverNextPageBtn" class="shrink-0 px-3 py-1.5 rounded-full bg-flip-red text-white font-semibold text-xs hover:bg-red-700 shadow">Flip Up ↑</button>` : ""}
+              </div>
+            </div>
+          </div>
+        `;
+        if (firstTwo.length > 0) {
+          bottomGridHtml = `
+            <div class="h-[44%] min-h-[185px] shrink-0 grid ${firstTwo.length === 1 ? "grid-cols-1" : "grid-cols-2 divide-x divide-flip-rule"} border-t border-flip-rule bg-white">
+              ${dayCards}
+            </div>
+          `;
+        }
+      } else {
+        const startIdx = 2 + (pIdx - 1) * 3;
+        const pageDays = trip.days.slice(startIdx, startIdx + 3);
+        const leadDay = pageDays[0];
+        const restDays = pageDays.slice(1);
+        const leadImg = (leadDay.stops.find(st => st.image) || {}).image || trip.coverImage || IMG_TOKYO_COVER;
+        const leadTransit = getDayTransitTotal(leadDay);
+
+        topHeroHtml = `
+          <article data-cover-day="${startIdx}" class="cover-day-tile cursor-pointer flex-1 min-h-0 relative bg-neutral-900 overflow-hidden">
+            <img src="${escapeHtml(leadImg)}" alt="${escapeHtml(leadDay.title)}" class="w-full h-full object-cover" />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20"></div>
+
+            <div class="absolute top-4 left-4 flex items-center gap-2">
+              <span class="bg-flip-red text-white text-[11px] font-extrabold px-2.5 py-1 uppercase tracking-wider shadow">Day ${startIdx + 1}</span>
+            </div>
+            <div class="absolute top-4 right-4 flex items-center gap-2">
+              <button id="coverPrevPageBtn" class="px-2.5 py-1 rounded-md bg-black/50 backdrop-blur text-white text-[11px] font-semibold hover:bg-black/75">↓ Prev</button>
+              <span class="px-2.5 py-1 rounded-md bg-black/45 backdrop-blur text-white text-[11px] font-bold tracking-wide">Page ${pIdx + 1}/${maxPage + 1}</span>
+            </div>
+
+            <div class="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 text-white">
+              <div class="text-[11px] uppercase tracking-widest font-bold text-red-300 mb-1">${leadDay.stops.length} places · ${leadTransit.totalMin} min transit</div>
+              <h2 class="font-editorial text-2xl sm:text-3xl font-extrabold leading-tight mb-1.5">“${escapeHtml(leadDay.title)}”</h2>
+              <div class="flex items-center justify-between gap-2 text-xs text-white/85">
+                <span class="truncate">${escapeHtml(leadDay.editorialNote || "Tap card to open Daily Edition")}</span>
+                ${pIdx < maxPage
+                  ? `<button id="coverNextPageBtn" class="shrink-0 px-3 py-1.5 rounded-full bg-flip-red text-white font-semibold text-xs hover:bg-red-700 shadow">Flip Up ↑</button>`
+                  : `<span class="shrink-0 px-2.5 py-1 rounded-full bg-white/20 backdrop-blur text-white font-semibold text-[11px]">Last Page</span>`
+                }
+              </div>
+            </div>
+          </article>
+        `;
+
+        if (restDays.length > 0) {
+          const restCards = restDays.map((d, j) => buildSmallDayCard(d, startIdx + 1 + j)).join("");
+          bottomGridHtml = `
+            <div class="h-[44%] min-h-[185px] shrink-0 grid ${restDays.length === 1 ? "grid-cols-1" : "grid-cols-2 divide-x divide-flip-rule"} border-t border-flip-rule bg-white">
+              ${restCards}
+            </div>
+          `;
+        }
+      }
+
+      return topHeroHtml + bottomGridHtml;
+    }
+
+    let activeBookFlipAnim = false;
+
+    function createFlipFoldOverlay(containerEl, curHtml, tgtHtml, dir) {
+      const stripIds = (h) => h.replace(/\bid="[^"]*"/g, "");
+      const cSafe = stripIds(curHtml);
+      const tSafe = stripIds(tgtHtml);
+
+      const overlay = document.createElement("div");
+      overlay.className = "absolute inset-0 z-20 pointer-events-none select-none overflow-hidden bg-white";
+      overlay.style.perspective = "1500px";
+
+      const isNext = dir > 0; // next: bottom-to-top; prev: top-to-bottom
+      const topUnderHtml = isNext ? cSafe : tSafe;
+      const botUnderHtml = isNext ? tSafe : cSafe;
+
+      overlay.innerHTML = `
+        <div style="position:absolute;left:0;right:0;top:0;height:50%;overflow:hidden;">
+          <div style="position:absolute;left:0;right:0;top:0;height:200%;display:flex;flex-direction:column;">${topUnderHtml}</div>
+          <div data-fold-shadow-top style="position:absolute;inset:0;background:rgba(0,0,0,0);pointer-events:none;"></div>
+        </div>
+        <div style="position:absolute;left:0;right:0;bottom:0;height:50%;overflow:hidden;">
+          <div style="position:absolute;left:0;right:0;top:-100%;height:200%;display:flex;flex-direction:column;">${botUnderHtml}</div>
+          <div data-fold-shadow-bot style="position:absolute;inset:0;background:rgba(0,0,0,0);pointer-events:none;"></div>
+        </div>
+        <div data-fold-flap style="position:absolute;left:0;right:0;height:50%;overflow:hidden;backface-visibility:hidden;will-change:transform;box-shadow:0 12px 30px rgba(0,0,0,0.28);">
+          <div data-fold-flap-first style="position:absolute;left:0;right:0;height:200%;display:flex;flex-direction:column;"></div>
+          <div data-fold-flap-second style="position:absolute;left:0;right:0;height:200%;display:flex;flex-direction:column;display:none;"></div>
+          <div data-fold-flap-shade style="position:absolute;inset:0;background:rgba(0,0,0,0);pointer-events:none;"></div>
+        </div>
+      `;
+
+      const flap = overlay.querySelector("[data-fold-flap]");
+      const flapFirst = overlay.querySelector("[data-fold-flap-first]");
+      const flapSecond = overlay.querySelector("[data-fold-flap-second]");
+      const flapShade = overlay.querySelector("[data-fold-flap-shade]");
+      const shadowTop = overlay.querySelector("[data-fold-shadow-top]");
+      const shadowBot = overlay.querySelector("[data-fold-shadow-bot]");
+
+      if (isNext) {
+        flapFirst.style.top = "-100%";
+        flapFirst.innerHTML = cSafe;
+        flapSecond.style.top = "0";
+        flapSecond.innerHTML = tSafe;
+      } else {
+        flapFirst.style.top = "0";
+        flapFirst.innerHTML = cSafe;
+        flapSecond.style.top = "-100%";
+        flapSecond.innerHTML = tSafe;
+      }
+
+      containerEl.appendChild(overlay);
+
+      const update = (rawProgress) => {
+        const p = Math.max(0, Math.min(1, rawProgress));
+        if (isNext) {
+          if (p <= 0.5) {
+            const deg = (p / 0.5) * 90;
+            flap.style.top = "50%";
+            flap.style.bottom = "";
+            flap.style.transformOrigin = "center top";
+            flap.style.transform = `rotateX(${deg}deg)`;
+            flapFirst.style.display = "flex";
+            flapSecond.style.display = "none";
+            flapShade.style.background = `rgba(0,0,0,${(p / 0.5) * 0.28})`;
+            shadowBot.style.background = `rgba(0,0,0,${0.32 * (1 - p / 0.5)})`;
+            shadowTop.style.background = "rgba(0,0,0,0)";
+          } else {
+            const deg = -((1 - p) / 0.5) * 90;
+            flap.style.top = "0";
+            flap.style.bottom = "";
+            flap.style.transformOrigin = "center bottom";
+            flap.style.transform = `rotateX(${deg}deg)`;
+            flapFirst.style.display = "none";
+            flapSecond.style.display = "flex";
+            flapShade.style.background = `rgba(0,0,0,${((1 - p) / 0.5) * 0.22})`;
+            shadowTop.style.background = `rgba(0,0,0,${((p - 0.5) / 0.5) * 0.22})`;
+            shadowBot.style.background = "rgba(0,0,0,0)";
+          }
+        } else {
+          if (p <= 0.5) {
+            const deg = -(p / 0.5) * 90;
+            flap.style.top = "0";
+            flap.style.bottom = "";
+            flap.style.transformOrigin = "center bottom";
+            flap.style.transform = `rotateX(${deg}deg)`;
+            flapFirst.style.display = "flex";
+            flapSecond.style.display = "none";
+            flapShade.style.background = `rgba(0,0,0,${(p / 0.5) * 0.28})`;
+            shadowTop.style.background = `rgba(0,0,0,${0.32 * (1 - p / 0.5)})`;
+            shadowBot.style.background = "rgba(0,0,0,0)";
+          } else {
+            const deg = ((1 - p) / 0.5) * 90;
+            flap.style.top = "50%";
+            flap.style.bottom = "";
+            flap.style.transformOrigin = "center top";
+            flap.style.transform = `rotateX(${deg}deg)`;
+            flapFirst.style.display = "none";
+            flapSecond.style.display = "flex";
+            flapShade.style.background = `rgba(0,0,0,${((1 - p) / 0.5) * 0.22})`;
+            shadowBot.style.background = `rgba(0,0,0,${((p - 0.5) / 0.5) * 0.22})`;
+            shadowTop.style.background = "rgba(0,0,0,0)";
+          }
+        }
+      };
+
+      const animateTo = (startP, endP, durationMs, onDone) => {
+        activeBookFlipAnim = true;
+        const startT = performance.now();
+        const step = (now) => {
+          const t = Math.min(1, (now - startT) / durationMs);
+          const eased = 1 - Math.pow(1 - t, 3);
+          const curP = startP + (endP - startP) * eased;
+          update(curP);
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            activeBookFlipAnim = false;
+            overlay.remove();
+            if (onDone) onDone();
+          }
+        };
+        requestAnimationFrame(step);
+      };
+
+      update(0);
+      return { update, animateTo, remove: () => overlay.remove() };
+    }
+
     function attachFluidSwipe(el) {
       if (!el) return;
       let startX = 0;
@@ -1280,17 +1515,24 @@
       let atTopAtStart = false;
       let atBottomAtStart = false;
       let tracking = false;
+      let foldCtrl = null;
+      let foldDir = 0;
+      let foldProgress = 0;
+      let dragDistance = 240;
 
       el.addEventListener("touchstart", (e) => {
-        if (e.touches.length !== 1) return;
+        if (e.touches.length !== 1 || activeBookFlipAnim) return;
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         deltaX = 0;
         deltaY = 0;
+        foldCtrl = null;
+        foldDir = 0;
+        foldProgress = 0;
+        dragDistance = Math.max(180, Math.min(320, el.clientHeight * 0.45));
         const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
         const viewH = window.innerHeight || document.documentElement.clientHeight;
         const docH = document.documentElement.scrollHeight;
-        // On Book Mode pages (-1), page is fullscreen so allow immediate swipe up/down anywhere; on Daily Edition allow generous threshold
         atTopAtStart = (state.activeDayIndex === -1) || (scrollTop <= 60);
         atBottomAtStart = (state.activeDayIndex === -1) || ((viewH + scrollTop) >= (docH - 110));
         tracking = true;
@@ -1302,6 +1544,30 @@
         deltaX = e.touches[0].clientX - startX;
         deltaY = e.touches[0].clientY - startY;
         const isMobile = window.innerWidth < 768;
+
+        // Interactive 60fps 3D letter-fold in Book Mode (FOR YOU)
+        if (state.activeDayIndex === -1 && Math.abs(deltaY) >= Math.abs(deltaX)) {
+          const trip = getActiveTrip();
+          const maxPage = getMaxBookPage(trip);
+          const curPage = state.bookPageIndex || 0;
+          const desiredDir = deltaY < -6 ? 1 : (deltaY > 6 ? -1 : 0);
+
+          if (desiredDir !== 0) {
+            const targetPage = curPage + desiredDir;
+            if (targetPage >= 0 && targetPage <= maxPage) {
+              if (!foldCtrl || foldDir !== desiredDir) {
+                if (foldCtrl) foldCtrl.remove();
+                foldDir = desiredDir;
+                const curHtml = buildBookPageInnerHtml(trip, curPage);
+                const tgtHtml = buildBookPageInnerHtml(trip, targetPage);
+                foldCtrl = createFlipFoldOverlay(el, curHtml, tgtHtml, foldDir);
+              }
+              foldProgress = Math.min(0.98, Math.abs(deltaY) / dragDistance);
+              foldCtrl.update(foldProgress);
+            }
+          }
+          return;
+        }
 
         if (isMobile && Math.abs(deltaY) >= Math.abs(deltaX)) {
           if (deltaY < -10 && atBottomAtStart) {
@@ -1323,6 +1589,30 @@
       const finishSwipe = () => {
         if (!tracking) return;
         tracking = false;
+
+        if (state.activeDayIndex === -1 && foldCtrl) {
+          const commit = foldProgress >= 0.2 || Math.abs(deltaY) >= 48;
+          const dir = foldDir;
+          const ctrl = foldCtrl;
+          const startP = foldProgress;
+          foldCtrl = null;
+          if (commit) {
+            ctrl.animateTo(startP, 1, Math.max(150, Math.round((1 - startP) * 320)), () => {
+              const trip = getActiveTrip();
+              const maxPage = getMaxBookPage(trip);
+              const nextP = Math.max(0, Math.min((state.bookPageIndex || 0) + dir, maxPage));
+              state.bookPageIndex = nextP;
+              state.flipDirection = "none";
+              saveState();
+              renderHeaderAndHero();
+              renderActiveView();
+            });
+          } else {
+            ctrl.animateTo(startP, 0, Math.max(120, Math.round(startP * 240)));
+          }
+          return;
+        }
+
         el.style.transition = "transform 0.22s ease";
         el.style.transform = "";
         const isMobile = window.innerWidth < 768;
@@ -1361,112 +1651,11 @@
         const maxPage = getMaxBookPage(trip);
         const pageIdx = Math.max(0, Math.min(state.bookPageIndex || 0, maxPage));
         state.bookPageIndex = pageIdx;
-
-        const buildSmallDayCard = (d, globalDayIdx) => {
-          const firstImg = (d.stops.find(st => st.image) || {}).image || trip.coverImage || IMG_TOKYO_COVER;
-          const transit = getDayTransitTotal(d);
-          return `
-            <article data-cover-day="${globalDayIdx}" class="cover-day-tile cursor-pointer bg-white overflow-hidden card-hover flex flex-col h-full min-h-0">
-              <div class="flex-1 min-h-0 bg-neutral-200 overflow-hidden relative">
-                <img src="${escapeHtml(firstImg)}" alt="${escapeHtml(d.title)}" class="w-full h-full object-cover" />
-                <span class="absolute top-2 left-2 bg-black/75 text-white text-[10px] font-bold px-2 py-0.5 uppercase tracking-wider">Day ${globalDayIdx + 1}</span>
-              </div>
-              <div class="p-2.5 sm:p-3 shrink-0 flex flex-col justify-between bg-white">
-                <h3 class="font-editorial text-sm sm:text-base font-bold text-flip-dark leading-snug line-clamp-2">“${escapeHtml(d.title)}”</h3>
-                <div class="mt-1.5 text-[11px] text-flip-muted flex items-center justify-between">
-                  <span>${d.stops.length} places · ${transit.totalMin}m</span>
-                  <span class="font-bold text-flip-ink">⋮</span>
-                </div>
-              </div>
-            </article>
-          `;
-        };
-
-        let topHeroHtml = "";
-        let bottomGridHtml = "";
-
-        if (pageIdx === 0) {
-          const firstTwo = trip.days.slice(0, 2);
-          const dayCards = firstTwo.map((d, i) => buildSmallDayCard(d, i)).join("");
-          topHeroHtml = `
-            <div class="flex-1 min-h-0 relative bg-neutral-900 overflow-hidden">
-              <img src="${escapeHtml(trip.coverImage || IMG_TOKYO_COVER)}" alt="${escapeHtml(trip.title)}" class="w-full h-full object-cover" />
-              <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/20"></div>
-
-              <div class="absolute top-4 left-4 w-11 h-11 bg-flip-red text-white flex items-center justify-center font-editorial font-extrabold text-2xl shadow-lg">F</div>
-              <div class="absolute top-4 right-4 flex items-center gap-2">
-                <span class="px-2.5 py-1 rounded-md bg-black/45 backdrop-blur text-white text-[11px] font-bold tracking-wide">Page 1/${maxPage + 1}</span>
-                <button id="coverQuickSyncBtn" title="Sync &amp; Settings" class="w-9 h-9 rounded-md bg-black/45 backdrop-blur text-white flex items-center justify-center hover:bg-black/70">
-                  <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-                </button>
-              </div>
-
-              <div class="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 text-white">
-                <div class="text-[11px] uppercase tracking-widest font-bold text-red-300 mb-1">${escapeHtml(trip.dates)}</div>
-                <h1 class="font-editorial text-2xl sm:text-4xl font-extrabold leading-tight mb-1.5">“${escapeHtml(trip.title)}”</h1>
-                <div class="flex items-center justify-between gap-2 text-xs text-white/85">
-                  <span class="truncate">${escapeHtml(trip.subtitle)}</span>
-                  ${maxPage > 0 ? `<button id="coverNextPageBtn" class="shrink-0 px-3 py-1.5 rounded-full bg-flip-red text-white font-semibold text-xs hover:bg-red-700 shadow">Flip Up ↑</button>` : ""}
-                </div>
-              </div>
-            </div>
-          `;
-          if (firstTwo.length > 0) {
-            bottomGridHtml = `
-              <div class="h-[44%] min-h-[185px] shrink-0 grid ${firstTwo.length === 1 ? "grid-cols-1" : "grid-cols-2 divide-x divide-flip-rule"} border-t border-flip-rule bg-white">
-                ${dayCards}
-              </div>
-            `;
-          }
-        } else {
-          const startIdx = 2 + (pageIdx - 1) * 3;
-          const pageDays = trip.days.slice(startIdx, startIdx + 3);
-          const leadDay = pageDays[0];
-          const restDays = pageDays.slice(1);
-          const leadImg = (leadDay.stops.find(st => st.image) || {}).image || trip.coverImage || IMG_TOKYO_COVER;
-          const leadTransit = getDayTransitTotal(leadDay);
-
-          topHeroHtml = `
-            <article data-cover-day="${startIdx}" class="cover-day-tile cursor-pointer flex-1 min-h-0 relative bg-neutral-900 overflow-hidden">
-              <img src="${escapeHtml(leadImg)}" alt="${escapeHtml(leadDay.title)}" class="w-full h-full object-cover" />
-              <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20"></div>
-
-              <div class="absolute top-4 left-4 flex items-center gap-2">
-                <span class="bg-flip-red text-white text-[11px] font-extrabold px-2.5 py-1 uppercase tracking-wider shadow">Day ${startIdx + 1}</span>
-              </div>
-              <div class="absolute top-4 right-4 flex items-center gap-2">
-                <button id="coverPrevPageBtn" class="px-2.5 py-1 rounded-md bg-black/50 backdrop-blur text-white text-[11px] font-semibold hover:bg-black/75">↓ Prev</button>
-                <span class="px-2.5 py-1 rounded-md bg-black/45 backdrop-blur text-white text-[11px] font-bold tracking-wide">Page ${pageIdx + 1}/${maxPage + 1}</span>
-              </div>
-
-              <div class="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 text-white">
-                <div class="text-[11px] uppercase tracking-widest font-bold text-red-300 mb-1">${leadDay.stops.length} places · ${leadTransit.totalMin} min transit</div>
-                <h2 class="font-editorial text-2xl sm:text-3xl font-extrabold leading-tight mb-1.5">“${escapeHtml(leadDay.title)}”</h2>
-                <div class="flex items-center justify-between gap-2 text-xs text-white/85">
-                  <span class="truncate">${escapeHtml(leadDay.editorialNote || "Tap card to open Daily Edition")}</span>
-                  ${pageIdx < maxPage
-                    ? `<button id="coverNextPageBtn" class="shrink-0 px-3 py-1.5 rounded-full bg-flip-red text-white font-semibold text-xs hover:bg-red-700 shadow">Flip Up ↑</button>`
-                    : `<span class="shrink-0 px-2.5 py-1 rounded-full bg-white/20 backdrop-blur text-white font-semibold text-[11px]">Last Page</span>`
-                  }
-                </div>
-              </div>
-            </article>
-          `;
-
-          if (restDays.length > 0) {
-            const restCards = restDays.map((d, j) => buildSmallDayCard(d, startIdx + 1 + j)).join("");
-            bottomGridHtml = `
-              <div class="h-[44%] min-h-[185px] shrink-0 grid ${restDays.length === 1 ? "grid-cols-1" : "grid-cols-2 divide-x divide-flip-rule"} border-t border-flip-rule bg-white">
-                ${restCards}
-              </div>
-            `;
-          }
-        }
+        const pageAnimClass = state.flipDirection === "none" ? "" : animClass;
 
         container.innerHTML = `
-          <div id="bookSpreadContainer" style="touch-action: none;" class="${animClass} h-[calc(100dvh-105px)] min-h-[480px] md:h-[calc(100vh-185px)] md:min-h-[560px] md:max-h-[760px] flex flex-col bg-white md:border md:border-flip-rule md:rounded-xl overflow-hidden md:magazine-shadow">
-            ${topHeroHtml}
-            ${bottomGridHtml}
+          <div id="bookSpreadContainer" style="touch-action: none;" class="${pageAnimClass} relative h-[calc(100dvh-105px)] min-h-[480px] md:h-[calc(100vh-185px)] md:min-h-[560px] md:max-h-[760px] flex flex-col bg-white md:border md:border-flip-rule md:rounded-xl overflow-hidden md:magazine-shadow">
+            ${buildBookPageInnerHtml(trip, pageIdx)}
           </div>
         `;
 
@@ -1860,10 +2049,26 @@
     }
 
     function flipBookPage(delta) {
+      if (activeBookFlipAnim) return;
       const trip = getActiveTrip();
       const maxPage = getMaxBookPage(trip);
-      const target = (state.bookPageIndex || 0) + delta;
+      const curPage = state.bookPageIndex || 0;
+      const target = curPage + delta;
       if (target < 0 || target > maxPage) return;
+      const spreadEl = document.getElementById("bookSpreadContainer");
+      if (spreadEl && state.activeView === "flip" && state.activeDayIndex === -1) {
+        const curHtml = buildBookPageInnerHtml(trip, curPage);
+        const tgtHtml = buildBookPageInnerHtml(trip, target);
+        const ctrl = createFlipFoldOverlay(spreadEl, curHtml, tgtHtml, delta > 0 ? 1 : -1);
+        ctrl.animateTo(0, 1, 380, () => {
+          state.flipDirection = "none";
+          state.bookPageIndex = target;
+          saveState();
+          renderHeaderAndHero();
+          renderActiveView();
+        });
+        return;
+      }
       state.flipDirection = delta > 0 ? "next" : "prev";
       state.bookPageIndex = target;
       saveState();
