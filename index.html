@@ -371,9 +371,84 @@
       return bytesToUrlB64(bytes);
     }
 
+    function packTripCompactTuple(trip) {
+      const c = compactTripForShare(trip);
+      return [
+        c.id || ("trip_" + Date.now()),
+        c.title || "Shared Trip",
+        c.subtitle || "",
+        c.dates || "",
+        c.startDate || "",
+        c.currency || "USD",
+        c.currencySymbol || "$",
+        c.coverImage || "",
+        c.collaborators || [],
+        (c.days || []).map((d, di) => [
+          d.title || `Day ${di + 1}`,
+          d.editorialNote === "Add your stops and transit routes below." ? "" : (d.editorialNote || ""),
+          (d.stops || []).map(st => [
+            st.name || "",
+            st.time || "09:00 AM",
+            st.category || "Sightseeing",
+            Math.round((Number(st.lat) || 0) * 10000) / 10000,
+            Math.round((Number(st.lng) || 0) * 10000) / 10000,
+            Number(st.cost) || 0,
+            st.notes || "",
+            st.transitModeToNext || "transit",
+            (st.image && !st.image.startsWith("http") && !st.image.startsWith("data:")) ? st.image : ""
+          ])
+        ]),
+        (c.checklist || []).map(ck => [ck.text || "", ck.category || "General", ck.done ? 1 : 0]),
+        (c.expenses || []).map(ex => [ex.title || "", Number(ex.amount) || 0, ex.category || "Other"])
+      ];
+    }
+
+    function unpackTripCompactTuple(arr) {
+      return hydrateSharedTrip({
+        id: arr[0],
+        title: arr[1],
+        subtitle: arr[2],
+        dates: arr[3],
+        startDate: arr[4],
+        currency: arr[5],
+        currencySymbol: arr[6],
+        coverImage: arr[7],
+        collaborators: arr[8] || [],
+        days: (arr[9] || []).map((d, di) => ({
+          id: `d${di + 1}_` + Date.now(),
+          title: d[0],
+          editorialNote: d[1] || "Add your stops and transit routes below.",
+          stops: (d[2] || []).map((st, si) => ({
+            id: `s${di + 1}_${si + 1}_` + Date.now(),
+            name: st[0],
+            time: st[1],
+            category: st[2],
+            lat: st[3],
+            lng: st[4],
+            cost: st[5],
+            notes: st[6],
+            transitModeToNext: st[7] || "transit",
+            image: st[8] || ""
+          }))
+        })),
+        checklist: (arr[10] || []).map((ck, i) => ({
+          id: `ck_${i}`,
+          text: ck[0],
+          category: ck[1],
+          done: !!ck[2]
+        })),
+        expenses: (arr[11] || []).map((ex, i) => ({
+          id: `ex_${i}`,
+          title: ex[0],
+          amount: ex[1],
+          category: ex[2]
+        }))
+      });
+    }
+
     async function encodeTripToBestHash(trip) {
-      const clone = compactTripForShare(trip);
-      const bytes = new TextEncoder().encode(JSON.stringify(clone));
+      const tuple = packTripCompactTuple(trip);
+      const bytes = new TextEncoder().encode(JSON.stringify(tuple));
       if (typeof CompressionStream !== "undefined") {
         try {
           const cs = new CompressionStream("deflate-raw");
@@ -382,15 +457,16 @@
           writer.write(bytes);
           writer.close();
           const compBuf = await compPromise;
-          return "#tripz=" + bytesToUrlB64(new Uint8Array(compBuf));
+          return "#t2=" + bytesToUrlB64(new Uint8Array(compBuf));
         } catch (e) {}
       }
-      return "#trip=" + bytesToUrlB64(bytes);
+      return "#trip=" + bytesToUrlB64(new TextEncoder().encode(JSON.stringify(compactTripForShare(trip))));
     }
 
     async function decodeTripFromHashAsync(hashStr) {
-      if (hashStr.startsWith("#tripz=")) {
-        const bytes = urlB64ToBytes(hashStr.slice(7));
+      if (hashStr.startsWith("#t2=") || hashStr.startsWith("#tripz=")) {
+        const isV2 = hashStr.startsWith("#t2=");
+        const bytes = urlB64ToBytes(hashStr.slice(isV2 ? 4 : 7));
         if (typeof DecompressionStream !== "undefined") {
           const ds = new DecompressionStream("deflate-raw");
           const decompPromise = new Response(ds.readable).arrayBuffer();
@@ -399,7 +475,8 @@
           writer.close();
           const decompBuf = await decompPromise;
           const jsonStr = new TextDecoder().decode(new Uint8Array(decompBuf));
-          return hydrateSharedTrip(JSON.parse(jsonStr));
+          const parsed = JSON.parse(jsonStr);
+          return isV2 ? unpackTripCompactTuple(parsed) : hydrateSharedTrip(parsed);
         }
       }
       const raw = hashStr.startsWith("#trip=") ? hashStr.slice(6) : hashStr;
@@ -916,7 +993,44 @@
 
     async function tryLoadSharedHash() {
       const h = window.location.hash || "";
-      if (h.startsWith("#trip=") || h.startsWith("#tripz=")) {
+      if (h.startsWith("#s=")) {
+        const shortId = h.slice(3).trim();
+        if (shortId && fbDb) {
+          try {
+            const snap = await fbDb.collection("shares").doc(shortId).get();
+            if (snap.exists) {
+              const sharedTrip = hydrateSharedTrip(snap.data());
+              if (sharedTrip && sharedTrip.id && Array.isArray(sharedTrip.days)) {
+                pendingSharedTrip = sharedTrip;
+                const existingIdx = state.trips.findIndex(t => t.id === sharedTrip.id);
+                if (existingIdx >= 0) state.trips[existingIdx] = sharedTrip;
+                else state.trips.unshift(sharedTrip);
+                state.activeTripId = sharedTrip.id;
+                state.activeDayIndex = -1;
+                state.bookPageIndex = 0;
+                state.activeView = "flip";
+                saveState();
+                if (window.history && window.history.replaceState) {
+                  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+                }
+                renderHeaderAndHero();
+                renderActiveView();
+                showToast(`Loaded shared trip: ${sharedTrip.title}`);
+                return true;
+              }
+            } else {
+              showToast("Shared trip link not found");
+            }
+          } catch (err) {
+            console.warn("Firestore short link read error:", err);
+            showToast("Short link blocked by Firestore rules — ask owner to allow public read on /shares");
+          }
+        } else if (!fbDb) {
+          showToast("Firebase not configured to open short link");
+        }
+        return false;
+      }
+      if (h.startsWith("#t2=") || h.startsWith("#trip=") || h.startsWith("#tripz=")) {
         try {
           const sharedTrip = await decodeTripFromHashAsync(h);
           if (sharedTrip && sharedTrip.id && Array.isArray(sharedTrip.days)) {
@@ -2867,15 +2981,18 @@
         </div>
         <p class="text-xs text-flip-muted mb-4">Anyone with this browser link opens a full copy of <strong>${escapeHtml(trip.title)}</strong> with all stops, transit times, and checklists.</p>
 
-        <label class="block text-xs font-semibold mb-1">Shareable Browser Invite Link <span class="font-normal text-flip-muted">(${shareUrl.length.toLocaleString()} chars)</span></label>
+        <label class="block text-xs font-semibold mb-1">Shareable Invite Link <span id="shareLenBadge" class="font-normal text-flip-muted">(${shareUrl.length.toLocaleString()} chars)</span></label>
         <div class="flex gap-2 mb-2">
           <input id="shareUrlInput" type="text" readonly value="${escapeHtml(shareUrl)}" class="flex-1 px-3 py-2 text-xs bg-flip-paper border border-flip-rule rounded-md font-mono" />
           <button id="copyShareBtn" class="px-3.5 py-2 rounded-md bg-flip-red text-white text-xs font-semibold hover:bg-red-700 shrink-0">Copy Link</button>
         </div>
-        ${shareUrl.length > 4000 ? `<p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5 mb-3">Note: Long trips (${shareUrl.length.toLocaleString()} chars) may be truncated by some chat apps like WhatsApp. Use <strong>Export Trip File</strong> below if the link gets cut off.</p>` : `<div class="mb-3"></div>`}
+        <div id="shortLinkHint" class="hidden text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-1.5 mb-2"></div>
         <div class="flex flex-wrap items-center gap-2 mb-4">
+          <button id="makeShortLinkBtn" class="px-3 py-1.5 rounded-md bg-flip-dark text-white text-xs font-semibold hover:bg-neutral-800 flex items-center gap-1.5">
+            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i> Create Ultra-Short Link (~48 chars)
+          </button>
           <button id="exportTripJsonBtn" class="px-3 py-1.5 rounded-md border border-flip-rule bg-white text-xs font-semibold hover:border-flip-ink flex items-center gap-1.5">
-            <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Trip File (.json)
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Export .json
           </button>
           <label class="px-3 py-1.5 rounded-md border border-flip-rule bg-white text-xs font-semibold hover:border-flip-ink flex items-center gap-1.5 cursor-pointer">
             <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import Trip File
@@ -2896,6 +3013,48 @@
       `);
 
       document.getElementById("closeModalX").addEventListener("click", closeModal);
+      document.getElementById("makeShortLinkBtn").addEventListener("click", async () => {
+        if (!fbDb || !state.user) {
+          showToast("Sign in with Google first to create a 48-char cloud short link");
+          return;
+        }
+        const btn = document.getElementById("makeShortLinkBtn");
+        const hint = document.getElementById("shortLinkHint");
+        const inp = document.getElementById("shareUrlInput");
+        const badge = document.getElementById("shareLenBadge");
+        btn.disabled = true;
+        btn.textContent = "Creating...";
+        try {
+          const chars = "abcdefghijkmnpqrstuvwxyz23456789";
+          let shortId = "";
+          for (let i = 0; i < 6; i++) shortId += chars[Math.floor(Math.random() * chars.length)];
+          const payload = JSON.parse(JSON.stringify(compactTripForShare(trip)));
+          payload.sharedAt = new Date().toISOString();
+          payload.ownerUid = state.user.uid;
+          await fbDb.collection("shares").doc(shortId).set(payload);
+          const shortUrl = `${baseUrl}#s=${shortId}`;
+          inp.value = shortUrl;
+          if (badge) badge.textContent = `(${shortUrl.length} chars)`;
+          if (hint) {
+            hint.innerHTML = `Ultra-short link ready! Make sure your Firebase Firestore Rules allow public read on <code>/shares/{id}</code> so family can open it without logging in.`;
+            hint.classList.remove("hidden");
+          }
+          showToast("Ultra-short link created!");
+        } catch (err) {
+          console.warn("Short link creation failed:", err);
+          if (hint) {
+            hint.className = "text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5 mb-2";
+            hint.innerHTML = `Firestore blocked writing to <code>/shares</code>. Add <code>match /shares/{id} { allow read: if true; allow write: if request.auth != null; }</code> in Firebase Rules.`;
+            hint.classList.remove("hidden");
+          }
+          showToast("Firestore rules blocked /shares write");
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i> Create Ultra-Short Link (~48 chars)`;
+          if (window.lucide) lucide.createIcons();
+        }
+      });
+
       document.getElementById("exportTripJsonBtn").addEventListener("click", () => {
         const blob = new Blob([JSON.stringify(compactTripForShare(trip), null, 2)], { type: "application/json" });
         const a = document.createElement("a");
@@ -4140,8 +4299,8 @@
     window.addEventListener("DOMContentLoaded", async () => {
       setupPWA();
       loadInitialState();
-      await tryLoadSharedHash();
       initFirebaseIfConfigured();
+      await tryLoadSharedHash();
       renderHeaderAndHero();
       renderActiveView();
 
