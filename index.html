@@ -1330,6 +1330,29 @@
       return pages;
     }
 
+    function getDayDateLabel(trip, dayIdx, withWeekday = false) {
+      let baseDate = null;
+      if (trip && trip.startDate) {
+        const parsed = new Date(trip.startDate + "T00:00:00");
+        if (!isNaN(parsed.getTime())) baseDate = parsed;
+      }
+      if (!baseDate && trip && trip.dates) {
+        const m = trip.dates.match(/([A-Za-z]{3,9}\s+\d{1,2})/);
+        if (m) {
+          const year = new Date().getFullYear();
+          const parsed = new Date(`${m[1]}, ${year}`);
+          if (!isNaN(parsed.getTime())) baseDate = parsed;
+        }
+      }
+      if (!baseDate) return "";
+      const d = new Date(baseDate.getTime());
+      d.setDate(d.getDate() + dayIdx);
+      return d.toLocaleDateString("en-US", withWeekday
+        ? { weekday: "short", month: "short", day: "numeric" }
+        : { month: "short", day: "numeric" }
+      );
+    }
+
     function buildBookPageInnerHtml(trip, pageIdx) {
       const pages = getBookPages(trip);
       const maxPage = Math.max(0, pages.length - 1);
@@ -1340,12 +1363,14 @@
         const d = trip.days[globalDayIdx];
         const firstImg = (d.stops.find(st => st.image) || {}).image || trip.coverImage || IMG_TOKYO_COVER;
         const transit = getDayTransitTotal(d);
+        const dateStr = getDayDateLabel(trip, globalDayIdx);
+        const dayBadge = dateStr ? `Day ${globalDayIdx + 1} · ${dateStr}` : `Day ${globalDayIdx + 1}`;
         if (variant === "overlay") {
           return `
             <article data-cover-day="${globalDayIdx}" class="cover-day-tile cursor-pointer relative bg-neutral-900 overflow-hidden h-full min-h-0">
               <img src="${escapeHtml(firstImg)}" alt="${escapeHtml(d.title)}" class="w-full h-full object-cover" />
               <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20"></div>
-              <span class="absolute top-3 left-3 bg-flip-red text-white text-[11px] font-extrabold px-2.5 py-1 uppercase tracking-wider shadow">Day ${globalDayIdx + 1}</span>
+              <span class="absolute top-3 left-3 bg-flip-red text-white text-[11px] font-extrabold px-2.5 py-1 uppercase tracking-wider shadow">${dayBadge}</span>
               <div class="absolute bottom-3 left-3 right-3 text-white">
                 <div class="text-[10px] uppercase tracking-widest font-bold text-red-300 mb-0.5">${d.stops.length} places · ${transit.totalMin}m</div>
                 <h3 class="font-editorial text-lg sm:text-xl font-extrabold leading-snug line-clamp-2">“${escapeHtml(d.title)}”</h3>
@@ -1357,7 +1382,7 @@
           <article data-cover-day="${globalDayIdx}" class="cover-day-tile cursor-pointer bg-white overflow-hidden card-hover flex flex-col h-full min-h-0">
             <div class="flex-1 min-h-0 bg-neutral-200 overflow-hidden relative">
               <img src="${escapeHtml(firstImg)}" alt="${escapeHtml(d.title)}" class="w-full h-full object-cover" />
-              <span class="absolute top-2 left-2 bg-black/75 text-white text-[10px] font-bold px-2 py-0.5 uppercase tracking-wider">Day ${globalDayIdx + 1}</span>
+              <span class="absolute top-2 left-2 bg-black/75 text-white text-[10px] font-bold px-2 py-0.5 uppercase tracking-wider">${dayBadge}</span>
             </div>
             <div class="p-2.5 sm:p-3 shrink-0 flex flex-col justify-between bg-white">
               <h3 class="font-editorial text-sm sm:text-base font-bold text-flip-dark leading-snug line-clamp-2">“${escapeHtml(d.title)}”</h3>
@@ -1374,12 +1399,14 @@
         const d = trip.days[globalDayIdx];
         const leadImg = (d.stops.find(st => st.image) || {}).image || trip.coverImage || IMG_TOKYO_COVER;
         const transit = getDayTransitTotal(d);
+        const dateStr = getDayDateLabel(trip, globalDayIdx);
+        const dayBadge = dateStr ? `Day ${globalDayIdx + 1} · ${dateStr}` : `Day ${globalDayIdx + 1}`;
         return `
           <article data-cover-day="${globalDayIdx}" class="cover-day-tile cursor-pointer ${fullHeight ? "h-full" : "flex-1"} min-h-0 relative bg-neutral-900 overflow-hidden">
             <img src="${escapeHtml(leadImg)}" alt="${escapeHtml(d.title)}" class="w-full h-full object-cover" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20"></div>
             <div class="absolute top-3 left-3 flex items-center gap-2">
-              <span class="bg-flip-red text-white text-[11px] font-extrabold px-2.5 py-1 uppercase tracking-wider shadow">Day ${globalDayIdx + 1}</span>
+              <span class="bg-flip-red text-white text-[11px] font-extrabold px-2.5 py-1 uppercase tracking-wider shadow">${dayBadge}</span>
             </div>
             <div class="absolute top-3 right-3 flex items-center gap-1.5">
               <button id="coverPrevPageBtn" class="px-2.5 py-1 rounded-md bg-black/50 backdrop-blur text-white text-[11px] font-semibold hover:bg-black/75">↓ Prev</button>
@@ -1864,7 +1891,7 @@
             <button id="prevSpreadBtn" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-white border border-flip-rule text-xs font-semibold hover:border-flip-ink transition-colors">
               <i data-lucide="chevron-left" class="w-4 h-4"></i>
             </button>
-            <span class="text-xs font-bold text-flip-ink">Day ${dayIdx + 1}/${trip.days.length}</span>
+            <span class="text-xs font-bold text-flip-ink">Day ${dayIdx + 1}/${trip.days.length}${getDayDateLabel(trip, dayIdx) ? ` · ${getDayDateLabel(trip, dayIdx)}` : ""}</span>
             <button id="nextSpreadBtn" ${dayIdx === trip.days.length - 1 ? "disabled" : ""} class="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-flip-dark text-white text-xs font-semibold disabled:opacity-40 hover:bg-neutral-800 transition-colors">
               <i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
@@ -1877,7 +1904,7 @@
         <div id="bookSpreadContainer" class="grid grid-cols-1 lg:grid-cols-12 gap-6 ${animClass}">
           <aside class="lg:col-span-4 space-y-4">
             <div class="bg-white border border-flip-rule rounded-xl p-6 magazine-shadow lg:sticky lg:top-44">
-              <div class="text-[11px] font-bold uppercase tracking-widest text-flip-red mb-2">Chapter 0${dayIdx + 1} · Book Mode</div>
+              <div class="text-[11px] font-bold uppercase tracking-widest text-flip-red mb-2">Chapter 0${dayIdx + 1}${getDayDateLabel(trip, dayIdx, true) ? ` · ${getDayDateLabel(trip, dayIdx, true)}` : " · Book Mode"}</div>
               <h2 class="font-editorial text-2xl sm:text-3xl font-extrabold text-flip-dark leading-tight mb-3">${escapeHtml(day.title)}</h2>
               <p class="text-sm text-flip-muted leading-relaxed mb-5">${escapeHtml(day.editorialNote)}</p>
 
@@ -3508,6 +3535,7 @@
           id: "trip_" + Date.now(),
           title: document.getElementById("ntTitle").value.trim(),
           subtitle: document.getElementById("ntSub").value.trim() || "A custom collaborative travel magazine.",
+          startDate: startInp.value,
           dates: label,
           currency: "USD",
           currencySymbol: "$",
