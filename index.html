@@ -52,32 +52,44 @@
       font-family: 'Playfair Display', Georgia, serif;
     }
     @keyframes flipInNext {
-      0% { opacity: 0; transform: perspective(1200px) rotateY(8deg) translateX(18px); }
-      100% { opacity: 1; transform: perspective(1200px) rotateY(0deg) translateX(0); }
+      0% { opacity: 0.35; transform: perspective(1600px) rotateY(-58deg) scale(0.96); box-shadow: -18px 0 35px rgba(0,0,0,0.22); }
+      55% { opacity: 0.95; transform: perspective(1600px) rotateY(4deg) scale(1); }
+      100% { opacity: 1; transform: perspective(1600px) rotateY(0deg) scale(1); box-shadow: none; }
     }
     @keyframes flipInPrev {
-      0% { opacity: 0; transform: perspective(1200px) rotateY(-8deg) translateX(-18px); }
-      100% { opacity: 1; transform: perspective(1200px) rotateY(0deg) translateX(0); }
+      0% { opacity: 0.35; transform: perspective(1600px) rotateY(58deg) scale(0.96); box-shadow: 18px 0 35px rgba(0,0,0,0.22); }
+      55% { opacity: 0.95; transform: perspective(1600px) rotateY(-4deg) scale(1); }
+      100% { opacity: 1; transform: perspective(1600px) rotateY(0deg) scale(1); box-shadow: none; }
     }
     .flip-anim-next {
-      animation: flipInNext 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      transform-origin: left center;
+      backface-visibility: hidden;
+      animation: flipInNext 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .flip-anim-prev {
-      animation: flipInPrev 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      transform-origin: right center;
+      backface-visibility: hidden;
+      animation: flipInPrev 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     @keyframes flipInUp {
-      0% { opacity: 0; transform: perspective(1200px) rotateX(10deg) translateY(28px); }
-      100% { opacity: 1; transform: perspective(1200px) rotateX(0deg) translateY(0); }
+      0% { opacity: 0.35; transform: perspective(1500px) rotateX(62deg) scale(0.96); box-shadow: 0 -22px 40px rgba(0,0,0,0.24); }
+      60% { opacity: 0.95; transform: perspective(1500px) rotateX(-4deg) scale(1); }
+      100% { opacity: 1; transform: perspective(1500px) rotateX(0deg) scale(1); box-shadow: none; }
     }
     @keyframes flipInDown {
-      0% { opacity: 0; transform: perspective(1200px) rotateX(-10deg) translateY(-28px); }
-      100% { opacity: 1; transform: perspective(1200px) rotateX(0deg) translateY(0); }
+      0% { opacity: 0.35; transform: perspective(1500px) rotateX(-62deg) scale(0.96); box-shadow: 0 22px 40px rgba(0,0,0,0.24); }
+      60% { opacity: 0.95; transform: perspective(1500px) rotateX(4deg) scale(1); }
+      100% { opacity: 1; transform: perspective(1500px) rotateX(0deg) scale(1); box-shadow: none; }
     }
     .flip-anim-up {
-      animation: flipInUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      transform-origin: center bottom;
+      backface-visibility: hidden;
+      animation: flipInUp 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .flip-anim-down {
-      animation: flipInDown 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      transform-origin: center top;
+      backface-visibility: hidden;
+      animation: flipInDown 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .magazine-shadow {
       box-shadow: 0 10px 30px -10px rgba(20, 20, 20, 0.12), 0 1px 3px rgba(20, 20, 20, 0.06);
@@ -1292,15 +1304,18 @@
 
         if (isMobile && Math.abs(deltaY) >= Math.abs(deltaX)) {
           if (deltaY < -10 && atBottomAtStart) {
-            const clamped = Math.max(-80, deltaY * 0.45);
-            el.style.transform = `translateY(${clamped}px) rotateX(${clamped * -0.08}deg)`;
+            const deg = Math.min(34, Math.abs(deltaY) * 0.22);
+            el.style.transformOrigin = "center bottom";
+            el.style.transform = `perspective(1500px) rotateX(${deg}deg) scale(${1 - deg * 0.0012})`;
           } else if (deltaY > 10 && atTopAtStart) {
-            const clamped = Math.min(80, deltaY * 0.45);
-            el.style.transform = `translateY(${clamped}px) rotateX(${clamped * -0.08}deg)`;
+            const deg = Math.min(34, deltaY * 0.22);
+            el.style.transformOrigin = "center top";
+            el.style.transform = `perspective(1500px) rotateX(-${deg}deg) scale(${1 - deg * 0.0012})`;
           }
         } else if (Math.abs(deltaX) > Math.abs(deltaY)) {
-          const clamped = Math.max(-90, Math.min(90, deltaX * 0.45));
-          el.style.transform = `translateX(${clamped}px) rotateY(${clamped * -0.05}deg)`;
+          const deg = Math.max(-32, Math.min(32, deltaX * 0.2));
+          el.style.transformOrigin = deltaX < 0 ? "left center" : "right center";
+          el.style.transform = `perspective(1600px) rotateY(${deg}deg)`;
         }
       }, { passive: true });
 
