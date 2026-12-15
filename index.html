@@ -533,6 +533,8 @@
     let fbAuth = null;
     let fbDb = null;
     let fbSyncTimer = null;
+    let fbUnsubscribe = null;
+    let lastPushNonce = "";
 
     function parseFirebaseConfigInput(raw) {
       try {
@@ -635,27 +637,66 @@
       });
     }
 
-    async function pullFromFirestore(uid, displayName) {
+    function startRealtimeFirestoreSync(uid, displayName) {
       if (!fbDb) return;
+      if (fbUnsubscribe) {
+        try { fbUnsubscribe(); } catch (e) {}
+        fbUnsubscribe = null;
+      }
       const statusEl = document.getElementById("saveStatusText");
+      if (statusEl) statusEl.textContent = "Connecting live sync...";
+
+      fbUnsubscribe = fbDb.collection("users").doc(uid).onSnapshot((doc) => {
+        if (!doc.exists) {
+          pushToFirestoreNow();
+          showToast(`Cloud profile created for ${displayName}`);
+          return;
+        }
+        const data = doc.data();
+        if (data && data.pushNonce && data.pushNonce === lastPushNonce) {
+          if (statusEl) statusEl.textContent = `Live Synced (${displayName})`;
+          return;
+        }
+        if (data && Array.isArray(data.trips) && data.trips.length > 0) {
+          data.trips = hydrateTripsFromCloud(data.trips);
+          applySavedPayload(data);
+          renderHeaderAndHero();
+          renderActiveView();
+          if (statusEl) statusEl.textContent = `Live Synced (${displayName})`;
+          showToast(`Synced latest trips for ${displayName}`);
+        }
+      }, (err) => {
+        console.warn("Firestore realtime sync error:", err);
+        if (statusEl) statusEl.textContent = "Cloud sync error (saved locally)";
+        showToast("Cloud sync error: " + (err.message || err.code || "check Firestore rules"));
+      });
+    }
+
+    async function pullFromFirestore(uid, displayName) {
+      startRealtimeFirestoreSync(uid, displayName);
+    }
+
+    async function pullOnceFromFirestore() {
+      if (!fbDb || !state.user || !state.user.uid) return;
       try {
-        if (statusEl) statusEl.textContent = "Syncing from cloud...";
-        const doc = await fbDb.collection("users").doc(uid).get();
+        const doc = await fbDb.collection("users").doc(state.user.uid).get();
         if (doc.exists) {
           const data = doc.data();
           if (data && Array.isArray(data.trips) && data.trips.length > 0) {
             data.trips = hydrateTripsFromCloud(data.trips);
             applySavedPayload(data);
-            showToast(`Synced ${displayName}'s trips from cloud`);
+            saveState();
+            renderHeaderAndHero();
+            renderActiveView();
+            showToast("Pulled latest trips from cloud!");
+          } else {
+            showToast("No trips found in cloud yet.");
           }
         } else {
-          await pushToFirestoreNow();
-          showToast(`Cloud profile created for ${displayName}`);
+          showToast("No cloud backup exists yet — try Push to Cloud.");
         }
-        if (statusEl) statusEl.textContent = `Synced to Cloud (${displayName})`;
       } catch (err) {
-        console.warn("Firestore pull error:", err);
-        if (statusEl) statusEl.textContent = "Cloud sync error (saved locally)";
+        showToast("Cloud pull failed: " + (err.message || err.code));
       }
     }
 
@@ -664,26 +705,29 @@
       const statusEl = document.getElementById("saveStatusText");
       try {
         if (statusEl) statusEl.textContent = "Syncing to cloud...";
+        lastPushNonce = "p_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
         await fbDb.collection("users").doc(state.user.uid).set({
           trips: compactTripsForCloud(state.trips),
           activeTripId: state.activeTripId,
           activeDayIndex: state.activeDayIndex,
           activeView: state.activeView,
+          pushNonce: lastPushNonce,
           updatedAt: new Date().toISOString()
         }, { merge: true });
-        if (statusEl) statusEl.textContent = `Synced to Cloud (${state.user.name})`;
+        if (statusEl) statusEl.textContent = `Live Synced (${state.user.name})`;
       } catch (err) {
         console.warn("Firestore push error:", err);
         if (statusEl) statusEl.textContent = "Cloud save failed (saved locally)";
+        showToast("Cloud save failed: " + (err.message || err.code));
       }
     }
+
     let state = {
       user: null,
       trips: createDefaultTrips(),
       activeTripId: "trip_tokyo_2026",
       activeDayIndex: 0,
       activeView: "flip",
-      mapScope: "all",
       flipDirection: "next",
       googleMapsApiKey: ""
     };
@@ -1780,6 +1824,10 @@
       const signOutBtn = document.getElementById("signOutBtn");
       if (signOutBtn) {
         signOutBtn.addEventListener("click", async () => {
+          if (fbUnsubscribe) {
+            try { fbUnsubscribe(); } catch (e) {}
+            fbUnsubscribe = null;
+          }
           if (fbAuth && fbAuth.currentUser) {
             try { await fbAuth.signOut(); } catch (e) {}
           }
@@ -2424,6 +2472,16 @@
           <h2 class="font-editorial text-2xl font-bold">Sync &amp; Maps Settings</h2>
           <button id="closeModalX" class="p-1 text-flip-muted hover:text-flip-ink"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
+                ${state.user && state.user.uid && fbDb ? `
+          <div class="mb-4 p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-200 space-y-2">
+            <div class="text-xs font-bold text-emerald-800">Manual Cloud Sync (${escapeHtml(state.user.name)})</div>
+            <p class="text-[11px] text-emerald-900/80">Use these if one device has newer trips than the other.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="pushCloudBtn" class="py-2 px-3 rounded-md bg-flip-dark text-white text-xs font-semibold hover:bg-neutral-800">Push This Device → Cloud</button>
+              <button type="button" id="pullCloudBtn" class="py-2 px-3 rounded-md bg-white border border-flip-rule text-flip-ink text-xs font-semibold hover:border-flip-ink">Pull Cloud → This Device</button>
+            </div>
+          </div>
+        ` : ""}
         <form id="settingsForm" class="space-y-4">
           <div class="p-3.5 rounded-lg bg-flip-paper border border-flip-rule space-y-2">
             <div class="flex items-center justify-between">
@@ -2442,6 +2500,20 @@
         </form>
       `);
       document.getElementById("closeModalX").addEventListener("click", closeModal);
+      const pushCloudBtn = document.getElementById("pushCloudBtn");
+      if (pushCloudBtn) {
+        pushCloudBtn.addEventListener("click", async () => {
+          await pushToFirestoreNow();
+          showToast("Pushed this device's trips to cloud!");
+        });
+      }
+      const pullCloudBtn = document.getElementById("pullCloudBtn");
+      if (pullCloudBtn) {
+        pullCloudBtn.addEventListener("click", async () => {
+          await pullOnceFromFirestore();
+          closeModal();
+        });
+      }
       document.getElementById("settingsForm").addEventListener("submit", (e) => {
         e.preventDefault();
         state.googleMapsApiKey = document.getElementById("gmapsKeyInput").value.trim();
