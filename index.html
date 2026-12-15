@@ -100,8 +100,8 @@
         <div class="relative min-w-0">
           <select id="tripSelect" aria-label="Select Trip" class="bg-flip-paper border border-flip-rule rounded-md px-2.5 py-1.5 text-sm font-medium text-flip-ink focus:outline-none focus:ring-2 focus:ring-flip-red/30 max-w-[170px] sm:max-w-[240px] truncate cursor-pointer"></select>
         </div>
-        <button id="newTripBtn" class="hidden md:inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-md border border-flip-rule hover:border-flip-ink transition-colors shrink-0">
-          <i data-lucide="plus" class="w-3.5 h-3.5"></i> New Trip
+        <button id="newTripBtn" class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1.5 rounded-md border border-flip-rule hover:border-flip-ink transition-colors shrink-0">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">New Trip</span>
         </button>
         <button id="topRouteMapsBtn" class="hidden sm:inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-md border border-flip-rule hover:border-flip-red hover:text-flip-red transition-colors shrink-0">
           <i data-lucide="route" class="w-3.5 h-3.5"></i> Route Maps
@@ -766,7 +766,7 @@
     function saveState() {
       const statusEl = document.getElementById("saveStatusText");
       const payload = {
-        trips: state.trips,
+        trips: compactTripsForCloud(state.trips),
         activeTripId: state.activeTripId,
         activeDayIndex: state.activeDayIndex,
         activeView: state.activeView,
@@ -844,7 +844,7 @@
 
     function applySavedPayload(parsed) {
       if (parsed.trips && Array.isArray(parsed.trips) && parsed.trips.length > 0) {
-        state.trips = parsed.trips;
+        state.trips = hydrateTripsFromCloud(parsed.trips);
       }
       if (parsed.activeTripId && state.trips.some(t => t.id === parsed.activeTripId)) {
         state.activeTripId = parsed.activeTripId;
@@ -2658,6 +2658,9 @@
         state.activeDayIndex = 0;
         state.activeView = "flip";
         saveState();
+        if (state.user && state.user.uid && fbDb) {
+          pushToFirestoreNow();
+        }
         closeModal();
         renderHeaderAndHero();
         renderActiveView();
