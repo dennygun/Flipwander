@@ -11,6 +11,10 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Firebase Compat SDKs for optional Cross-Device Cloud Sync -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -105,8 +109,9 @@
           <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Invite</span>
         </button>
-        <button id="settingsBtn" title="Google Maps Transit Settings" class="p-2 rounded-md border border-flip-rule hover:bg-flip-paper transition-colors text-flip-muted hover:text-flip-ink">
-          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+        <button id="settingsBtn" title="Sync & Maps Settings" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-flip-rule hover:bg-flip-paper transition-colors text-xs font-semibold text-flip-muted hover:text-flip-ink">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          <span>Sync</span>
         </button>
         <button id="authBtn" class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-flip-rule hover:border-flip-ink bg-white transition-colors">
           <span id="authAvatar" class="w-6 h-6 rounded-full bg-flip-dark text-white text-xs font-bold flex items-center justify-center">G</span>
@@ -512,6 +517,158 @@
     // 2. STATE & PERSISTENCE (USER SIGN-IN + CONTINUE WHERE YOU LEFT OFF)
     // =========================================================================
     const STORAGE_KEY_PREFIX = "flipwander_v1_";
+    // Optional: Paste your Firebase web app config here before uploading index.html to GitHub
+    // so everyone you invite connects to the same Firebase project automatically:
+    const DEFAULT_FIREBASE_CONFIG = null;
+
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let fbSyncTimer = null;
+
+    function parseFirebaseConfigInput(raw) {
+      try {
+        return JSON.parse(raw);
+      } catch (e) {}
+      // Support raw JS snippet copied from Firebase Console (const firebaseConfig = { apiKey: "..." };)
+      let cleaned = raw
+        .replace(/\/\/.*$/gm, "")
+        .replace(/\/\*[\s\S]*?\*\//g, "");
+      const start = cleaned.indexOf("{");
+      const end = cleaned.lastIndexOf("}");
+      if (start === -1 || end === -1 || end <= start) {
+        throw new Error("Missing braces");
+      }
+      cleaned = cleaned.slice(start, end + 1);
+      // Quote unquoted keys (e.g. apiKey: -> "apiKey":)
+      cleaned = cleaned.replace(/([{,]\s*)([A-Za-z0-9_]+)\s*:/g, '$1"$2":');
+      // Convert single-quoted string values to double-quoted
+      cleaned = cleaned.replace(/'([^']*)'/g, '"$1"');
+      // Remove trailing commas before }
+      cleaned = cleaned.replace(/,\s*}/g, "}");
+      return JSON.parse(cleaned);
+    }
+
+    function getSavedFirebaseConfig() {
+      const raw = safeGetStorage(STORAGE_KEY_PREFIX + "firebase_config");
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+        } catch (e) {}
+      }
+      return DEFAULT_FIREBASE_CONFIG;
+    }
+
+    function initFirebaseIfConfigured() {
+      if (typeof firebase === "undefined") return false;
+      const cfg = getSavedFirebaseConfig();
+      if (!cfg || !cfg.apiKey || !cfg.projectId) return false;
+      try {
+        if (!firebase.apps.length) {
+          fbApp = firebase.initializeApp(cfg);
+        } else {
+          fbApp = firebase.app();
+        }
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+        fbAuth.getRedirectResult().catch((err) => {
+          console.warn("Redirect sign-in error:", err);
+          if (err && err.code) {
+            showToast("Google Sign-In error: " + (err.message || err.code));
+          }
+        });
+        fbAuth.onAuthStateChanged(async (fbUser) => {
+          if (fbUser) {
+            const displayName = fbUser.displayName || (fbUser.email ? fbUser.email.split("@")[0] : "Traveler");
+            const initials = displayName.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
+            state.user = {
+              uid: fbUser.uid,
+              name: displayName,
+              email: fbUser.email || "",
+              initials,
+              isFirebase: true
+            };
+            closeModal();
+            await pullFromFirestore(fbUser.uid, displayName);
+            renderHeaderAndHero();
+            renderActiveView();
+          }
+        });
+        return true;
+      } catch (err) {
+        console.warn("Firebase init failed:", err);
+        return false;
+      }
+    }
+
+    function compactTripsForCloud(trips) {
+      return trips.map(t => {
+        const clone = JSON.parse(JSON.stringify(t));
+        clone.coverImage = compactImageRef(clone.coverImage);
+        (clone.days || []).forEach(d => {
+          (d.stops || []).forEach(st => {
+            st.image = compactImageRef(st.image);
+          });
+        });
+        return clone;
+      });
+    }
+
+    function hydrateTripsFromCloud(trips) {
+      return (trips || []).map(t => {
+        t.coverImage = hydrateImageRef(t.coverImage) || IMG_TOKYO_COVER;
+        (t.days || []).forEach(d => {
+          (d.stops || []).forEach(st => {
+            st.image = hydrateImageRef(st.image);
+          });
+        });
+        return t;
+      });
+    }
+
+    async function pullFromFirestore(uid, displayName) {
+      if (!fbDb) return;
+      const statusEl = document.getElementById("saveStatusText");
+      try {
+        if (statusEl) statusEl.textContent = "Syncing from cloud...";
+        const doc = await fbDb.collection("users").doc(uid).get();
+        if (doc.exists) {
+          const data = doc.data();
+          if (data && Array.isArray(data.trips) && data.trips.length > 0) {
+            data.trips = hydrateTripsFromCloud(data.trips);
+            applySavedPayload(data);
+            showToast(`Synced ${displayName}'s trips from cloud`);
+          }
+        } else {
+          await pushToFirestoreNow();
+          showToast(`Cloud profile created for ${displayName}`);
+        }
+        if (statusEl) statusEl.textContent = `Synced to Cloud (${displayName})`;
+      } catch (err) {
+        console.warn("Firestore pull error:", err);
+        if (statusEl) statusEl.textContent = "Cloud sync error (saved locally)";
+      }
+    }
+
+    async function pushToFirestoreNow() {
+      if (!fbDb || !state.user || !state.user.uid) return;
+      const statusEl = document.getElementById("saveStatusText");
+      try {
+        if (statusEl) statusEl.textContent = "Syncing to cloud...";
+        await fbDb.collection("users").doc(state.user.uid).set({
+          trips: compactTripsForCloud(state.trips),
+          activeTripId: state.activeTripId,
+          activeDayIndex: state.activeDayIndex,
+          activeView: state.activeView,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+        if (statusEl) statusEl.textContent = `Synced to Cloud (${state.user.name})`;
+      } catch (err) {
+        console.warn("Firestore push error:", err);
+        if (statusEl) statusEl.textContent = "Cloud save failed (saved locally)";
+      }
+    }
     let state = {
       user: null,
       trips: createDefaultTrips(),
@@ -550,7 +707,13 @@
       if (state.user && state.user.email) {
         safeSetStorage(getUserStorageKey(state.user.email), JSON.stringify(payload));
         safeSetStorage(STORAGE_KEY_PREFIX + "last_user", JSON.stringify(state.user));
-        if (statusEl) statusEl.textContent = `Saved for ${state.user.name}`;
+        if (state.user.uid && fbDb) {
+          if (statusEl) statusEl.textContent = "Syncing to cloud...";
+          clearTimeout(fbSyncTimer);
+          fbSyncTimer = setTimeout(pushToFirestoreNow, 700);
+        } else {
+          if (statusEl) statusEl.textContent = `Saved locally (${state.user.name})`;
+        }
       } else {
         safeSetStorage(STORAGE_KEY_PREFIX + "guest", JSON.stringify(payload));
         if (statusEl) statusEl.textContent = "Saved locally (Guest)";
@@ -1546,53 +1709,72 @@
     // 9. MODALS: SIGN IN, INVITE/SHARE, ADD/EDIT STOP, NEW TRIP, MAPS SETTINGS
     // =========================================================================
     function openAuthModal() {
+      const hasFirebase = Boolean(fbAuth);
       const signedInHtml = state.user ? `
         <div class="p-4 rounded-lg bg-flip-paper border border-flip-rule mb-4 flex items-center justify-between">
           <div>
-            <div class="text-xs text-flip-muted">Currently signed in as</div>
-            <div class="font-bold text-base">${escapeHtml(state.user.name)} (${escapeHtml(state.user.email)})</div>
+            <div class="text-xs text-flip-muted">${state.user.isFirebase ? "Cloud-synced account" : "Local browser profile"}</div>
+            <div class="font-bold text-base">${escapeHtml(state.user.name)} ${state.user.email ? "(" + escapeHtml(state.user.email) + ")" : ""}</div>
           </div>
           <button id="signOutBtn" class="px-3 py-1.5 rounded-md border border-flip-rule text-xs font-semibold hover:bg-white">Sign Out</button>
         </div>
       ` : "";
 
-      openModal(`
-        <div class="flex items-center justify-between mb-3">
-          <div class="flex items-center gap-2">
-            <span class="w-7 h-7 rounded-full bg-red-50 text-flip-red flex items-center justify-center font-bold text-sm border border-red-200">G</span>
-            <h2 class="font-editorial text-2xl font-bold">Sign in with Gmail</h2>
+      const firebaseAuthBlock = hasFirebase ? `
+        <div class="mb-3 p-4 rounded-lg bg-emerald-50/70 border border-emerald-200 space-y-3">
+          <div class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Firebase Cloud Sync Active
           </div>
-          <button id="closeModalX" class="p-1 text-flip-muted hover:text-flip-ink"><i data-lucide="x" class="w-5 h-5"></i></button>
+          <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-md bg-white border border-flip-rule hover:border-flip-ink text-sm font-semibold flex items-center justify-center gap-2 shadow-2xs transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/></svg>
+            <span id="googleBtnLabel">Sign in with Google</span>
+          </button>
+          <div id="authErrorBox" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-md p-2.5"></div>
+          <p class="text-[11px] text-emerald-900/75 leading-relaxed">
+            Make sure <strong>Google</strong> is enabled in Firebase → Authentication → Sign-in method, and your GitHub domain (<code>${escapeHtml(window.location.hostname || "github.io")}</code>) is listed under Authorized domains.
+          </p>
         </div>
-        <p class="text-xs text-flip-muted mb-4">Use your <strong>@gmail.com</strong> account so your trips, Google Maps transit links, and magazine progress stay synced and ready to continue where you left off.</p>
-        ${signedInHtml}
+      ` : `
+        <div class="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          <strong>Local-only mode:</strong> Tap <strong>Sync</strong> in the top bar to paste your Firebase config and enable Google Sign-In.
+        </div>
         <form id="authForm" class="space-y-3">
           <div>
             <label class="block text-xs font-semibold mb-1">Full Name</label>
             <input id="loginName" type="text" required placeholder="e.g. Alya Pratama" class="w-full px-3 py-2 text-sm border border-flip-rule rounded-md" />
           </div>
           <div>
-            <label class="block text-xs font-semibold mb-1">Gmail Address</label>
-            <input id="loginEmail" type="email" required placeholder="yourname@gmail.com" class="w-full px-3 py-2 text-sm border border-flip-rule rounded-md" />
-            <p id="gmailErrorMsg" class="hidden text-xs text-flip-red font-medium mt-1">Please enter a valid @gmail.com or @googlemail.com address.</p>
+            <label class="block text-xs font-semibold mb-1">Email</label>
+            <input id="loginEmail" type="email" required placeholder="alya@example.com" class="w-full px-3 py-2 text-sm border border-flip-rule rounded-md" />
           </div>
-          <button type="submit" class="w-full py-2.5 rounded-md bg-flip-dark text-white text-sm font-semibold hover:bg-neutral-800 flex items-center justify-center gap-2">
-            <span>Continue with Gmail</span>
-          </button>
+          <button type="submit" class="w-full py-2.5 rounded-md bg-flip-red text-white text-sm font-semibold hover:bg-red-700">Continue Locally</button>
         </form>
         <div class="mt-4 pt-4 border-t border-flip-rule">
-          <div class="text-xs font-semibold text-flip-muted mb-2">Quick Gmail Demo Profiles</div>
+          <div class="text-xs font-semibold text-flip-muted mb-2">Quick Demo Profiles</div>
           <div class="flex flex-wrap gap-2">
-            <button data-demo-name="Alya Pratama" data-demo-email="alya.pratama@gmail.com" class="demo-user-btn px-3 py-1.5 rounded-md border border-flip-rule text-xs font-semibold hover:bg-flip-paper">alya.pratama@gmail.com</button>
-            <button data-demo-name="Raka Wijaya" data-demo-email="raka.wijaya@gmail.com" class="demo-user-btn px-3 py-1.5 rounded-md border border-flip-rule text-xs font-semibold hover:bg-flip-paper">raka.wijaya@gmail.com</button>
+            <button data-demo-name="Alya" data-demo-email="alya@flipwander.app" class="demo-user-btn px-3 py-1.5 rounded-md border border-flip-rule text-xs font-semibold hover:bg-flip-paper">Alya (Organizer)</button>
+            <button data-demo-name="Raka" data-demo-email="raka@flipwander.app" class="demo-user-btn px-3 py-1.5 rounded-md border border-flip-rule text-xs font-semibold hover:bg-flip-paper">Raka (Co-planner)</button>
           </div>
         </div>
+      `;
+
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-editorial text-2xl font-bold">Traveler Sign-In</h2>
+          <button id="closeModalX" class="p-1 text-flip-muted hover:text-flip-ink"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <p class="text-xs text-flip-muted mb-4">Sign in so your trips, checked items, and current magazine page are saved to your profile—continue right where you left off anytime.</p>
+        ${signedInHtml}
+        ${firebaseAuthBlock}
       `);
 
       document.getElementById("closeModalX").addEventListener("click", closeModal);
       const signOutBtn = document.getElementById("signOutBtn");
       if (signOutBtn) {
-        signOutBtn.addEventListener("click", () => {
+        signOutBtn.addEventListener("click", async () => {
+          if (fbAuth && fbAuth.currentUser) {
+            try { await fbAuth.signOut(); } catch (e) {}
+          }
           state.user = null;
           try { localStorage.removeItem(STORAGE_KEY_PREFIX + "last_user"); } catch (e) {}
           closeModal();
@@ -1601,22 +1783,53 @@
         });
       }
 
-      document.getElementById("authForm").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const nameVal = document.getElementById("loginName").value.trim();
-        const emailVal = document.getElementById("loginEmail").value.trim().toLowerCase();
-        const errEl = document.getElementById("gmailErrorMsg");
-        if (!/^[^\s@]+@(gmail|googlemail)\.com$/i.test(emailVal)) {
-          errEl.classList.remove("hidden");
-          return;
-        }
-        errEl.classList.add("hidden");
-        signInUser(nameVal, emailVal);
-      });
+      if (hasFirebase) {
+        document.getElementById("googleSignInBtn").addEventListener("click", async () => {
+          const btn = document.getElementById("googleSignInBtn");
+          const lbl = document.getElementById("googleBtnLabel");
+          const errBox = document.getElementById("authErrorBox");
+          errBox.classList.add("hidden");
+          btn.disabled = true;
+          lbl.textContent = "Connecting to Google...";
 
-      document.querySelectorAll(".demo-user-btn").forEach(btn => {
-        btn.addEventListener("click", () => signInUser(btn.dataset.demoName, btn.dataset.demoEmail));
-      });
+          const provider = new firebase.auth.GoogleAuthProvider();
+          const isMobile = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent);
+
+          try {
+            if (isMobile) {
+              await fbAuth.signInWithRedirect(provider);
+              return;
+            }
+            await fbAuth.signInWithPopup(provider);
+            closeModal();
+          } catch (err) {
+            if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
+              try {
+                lbl.textContent = "Redirecting to Google...";
+                await fbAuth.signInWithRedirect(provider);
+                return;
+              } catch (redirErr) {
+                errBox.textContent = redirErr.message || "Google sign-in redirect failed.";
+                errBox.classList.remove("hidden");
+              }
+            } else {
+              errBox.textContent = (err && err.message) ? err.message : "Google sign-in failed. Check Firebase Console settings.";
+              errBox.classList.remove("hidden");
+            }
+            btn.disabled = false;
+            lbl.textContent = "Sign in with Google";
+          }
+        });
+      } else {
+        document.getElementById("authForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          signInUser(document.getElementById("loginName").value.trim(), document.getElementById("loginEmail").value.trim());
+        });
+
+        document.querySelectorAll(".demo-user-btn").forEach(btn => {
+          btn.addEventListener("click", () => signInUser(btn.dataset.demoName, btn.dataset.demoEmail));
+        });
+      }
     }
 
     function signInUser(name, email) {
@@ -2196,53 +2409,72 @@
     }
 
     function openSettingsModal() {
+      const savedCfg = getSavedFirebaseConfig();
+      const cfgPretty = savedCfg ? JSON.stringify(savedCfg, null, 2) : "";
       openModal(`
         <div class="flex items-center justify-between mb-3">
-          <h2 class="font-editorial text-2xl font-bold">Google Maps Transit Settings</h2>
+          <h2 class="font-editorial text-2xl font-bold">Sync &amp; Maps Settings</h2>
           <button id="closeModalX" class="p-1 text-flip-muted hover:text-flip-ink"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
-        <p class="text-xs text-flip-muted mb-4">FlipWander computes urban transit, driving, and walking estimates automatically and generates 1-click Google Maps Directions links on every leg. Optionally add a Google Maps API key below for live Distance Matrix queries when hosted.</p>
-        <form id="settingsForm" class="space-y-3">
+        <form id="settingsForm" class="space-y-4">
+          <div class="p-3.5 rounded-lg bg-flip-paper border border-flip-rule space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-flip-ink">Firebase Cloud Sync Config (JSON)</label>
+              <span class="text-[11px] font-semibold ${fbAuth ? "text-emerald-600" : "text-flip-muted"}">${fbAuth ? "Connected" : "Not configured"}</span>
+            </div>
+            <p class="text-[11px] text-flip-muted">Paste your Firebase config directly from Firebase Console (JSON or raw <code>const firebaseConfig = { ... }</code> JS works!).</p>
+            <textarea id="fbConfigInput" rows="5" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-2 text-xs font-mono border border-flip-rule rounded-md bg-white">${escapeHtml(cfgPretty)}</textarea>
+          </div>
+
           <div>
             <label class="block text-xs font-semibold mb-1">Google Maps API Key (Optional)</label>
             <input id="gmapsKeyInput" type="password" value="${escapeHtml(state.googleMapsApiKey)}" placeholder="AIzaSy..." class="w-full px-3 py-2 text-sm border border-flip-rule rounded-md" />
           </div>
-          <button type="submit" class="w-full py-2 rounded-md bg-flip-dark text-white text-xs font-semibold">Save Settings</button>
+          <button type="submit" class="w-full py-2.5 rounded-md bg-flip-dark text-white text-xs font-semibold hover:bg-neutral-800">Save Settings</button>
         </form>
       `);
       document.getElementById("closeModalX").addEventListener("click", closeModal);
       document.getElementById("settingsForm").addEventListener("submit", (e) => {
         e.preventDefault();
         state.googleMapsApiKey = document.getElementById("gmapsKeyInput").value.trim();
+        const rawFb = document.getElementById("fbConfigInput").value.trim();
+        if (rawFb) {
+          try {
+            const parsed = parseFirebaseConfigInput(rawFb);
+            if (!parsed || !parsed.apiKey || !parsed.projectId) {
+              showToast("Config must include apiKey and projectId");
+              return;
+            }
+            safeSetStorage(STORAGE_KEY_PREFIX + "firebase_config", JSON.stringify(parsed));
+            initFirebaseIfConfigured();
+          } catch (err) {
+            showToast("Could not read Firebase config — check your paste");
+            return;
+          }
+        } else {
+          try { localStorage.removeItem(STORAGE_KEY_PREFIX + "firebase_config"); } catch (err) {}
+        }
         saveState();
         closeModal();
+        renderHeaderAndHero();
         renderActiveView();
-        showToast("Transit settings saved");
+        showToast("Settings saved!");
       });
-    }
-
-    function formatTripDateRange(startStr, endStr) {
-      const start = new Date(startStr + "T00:00:00");
-      const end = new Date(endStr + "T00:00:00");
-      if (isNaN(start) || isNaN(end) || end < start) return { label: "Custom Dates · 1 Day", numDays: 1 };
-      const diffDays = Math.min(14, Math.max(1, Math.round((end - start) / 86400000) + 1));
-      const fmt = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      return {
-        label: `${fmt(start)} – ${fmt(end)} · ${diffDays} ${diffDays === 1 ? "Day" : "Days"}`,
-        numDays: diffDays
-      };
     }
 
     function openDeleteTripModal() {
       const trip = getActiveTrip();
-      const isLast = state.trips.length <= 1;
+      if (state.trips.length <= 1) {
+        showToast("You need at least one trip.");
+        return;
+      }
       openModal(`
         <div class="flex items-center justify-between mb-3">
-          <h2 class="font-editorial text-2xl font-bold text-flip-dark">Delete Trip</h2>
+          <h2 class="font-editorial text-2xl font-bold">Delete Trip?</h2>
           <button id="closeModalX" class="p-1 text-flip-muted hover:text-flip-ink"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
-        <p class="text-sm text-flip-muted mb-5">Are you sure you want to delete <strong class="text-flip-ink">${escapeHtml(trip.title)}</strong>? ${isLast ? "Since this is your only trip, a fresh blank trip will be created." : "This removes all days, stops, checklists, and expenses for this trip."}</p>
-        <div class="flex items-center justify-end gap-2">
+        <p class="text-sm text-flip-muted mb-5">Are you sure you want to delete <strong>${escapeHtml(trip.title)}</strong>? This cannot be undone.</p>
+        <div class="flex gap-2 justify-end">
           <button id="cancelDeleteTripBtn" class="px-4 py-2 rounded-md border border-flip-rule text-xs font-semibold hover:bg-flip-paper">Cancel</button>
           <button id="confirmDeleteTripBtn" class="px-4 py-2 rounded-md bg-flip-red text-white text-xs font-semibold hover:bg-red-700">Delete Trip</button>
         </div>
@@ -2250,30 +2482,14 @@
       document.getElementById("closeModalX").addEventListener("click", closeModal);
       document.getElementById("cancelDeleteTripBtn").addEventListener("click", closeModal);
       document.getElementById("confirmDeleteTripBtn").addEventListener("click", () => {
-        const deletedTitle = trip.title;
         state.trips = state.trips.filter(t => t.id !== trip.id);
-        if (state.trips.length === 0) {
-          state.trips.push({
-            id: "trip_" + Date.now(),
-            title: "My New Trip",
-            subtitle: "A fresh travel magazine ready for your stops.",
-            dates: "Upcoming Trip · 1 Day",
-            currency: "USD",
-            currencySymbol: "$",
-            coverImage: IMG_TOKYO_COVER,
-            collaborators: [state.user ? state.user.name : "You"],
-            days: [{ id: "d1_" + Date.now(), title: "Day 1", editorialNote: "Add your first stops below.", stops: [] }],
-            checklist: [],
-            expenses: []
-          });
-        }
         state.activeTripId = state.trips[0].id;
         state.activeDayIndex = 0;
         saveState();
         closeModal();
         renderHeaderAndHero();
         renderActiveView();
-        showToast(`Deleted "${deletedTitle}"`);
+        showToast("Trip deleted");
       });
     }
 
@@ -2394,6 +2610,7 @@
     // =========================================================================
     window.addEventListener("DOMContentLoaded", () => {
       loadInitialState();
+      initFirebaseIfConfigured();
       renderHeaderAndHero();
       renderActiveView();
 
