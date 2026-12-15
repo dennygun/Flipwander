@@ -373,8 +373,8 @@
         try {
           const cs = new CompressionStream("deflate-raw");
           const writer = cs.writable.getWriter();
-          writer.write(bytes);
-          writer.close();
+          await writer.write(bytes);
+          await writer.close();
           const compBuf = await new Response(cs.readable).arrayBuffer();
           return "#tripz=" + bytesToUrlB64(new Uint8Array(compBuf));
         } catch (e) {}
@@ -388,8 +388,8 @@
         if (typeof DecompressionStream !== "undefined") {
           const ds = new DecompressionStream("deflate-raw");
           const writer = ds.writable.getWriter();
-          writer.write(bytes);
-          writer.close();
+          await writer.write(bytes);
+          await writer.close();
           const decompBuf = await new Response(ds.readable).arrayBuffer();
           const jsonStr = new TextDecoder().decode(new Uint8Array(decompBuf));
           return hydrateSharedTrip(JSON.parse(jsonStr));
@@ -919,6 +919,7 @@
             } else {
               state.trips.unshift(sharedTrip);
             }
+            pendingSharedTrip = sharedTrip;
             state.activeTripId = sharedTrip.id;
             state.activeDayIndex = -1;
             state.bookPageIndex = 0;
@@ -969,14 +970,24 @@
       if (parsed.trips && Array.isArray(parsed.trips) && parsed.trips.length > 0) {
         state.trips = hydrateTripsFromCloud(parsed.trips);
       }
-      if (parsed.activeTripId && state.trips.some(t => t.id === parsed.activeTripId)) {
-        state.activeTripId = parsed.activeTripId;
+      if (pendingSharedTrip && pendingSharedTrip.id) {
+        const sIdx = state.trips.findIndex(t => t.id === pendingSharedTrip.id);
+        if (sIdx >= 0) state.trips[sIdx] = pendingSharedTrip;
+        else state.trips.unshift(pendingSharedTrip);
+        state.activeTripId = pendingSharedTrip.id;
+        state.activeDayIndex = -1;
+        state.bookPageIndex = 0;
+        state.activeView = "flip";
       } else {
-        state.activeTripId = state.trips[0].id;
+        if (parsed.activeTripId && state.trips.some(t => t.id === parsed.activeTripId)) {
+          state.activeTripId = parsed.activeTripId;
+        } else {
+          state.activeTripId = state.trips[0].id;
+        }
+        const trip = getActiveTrip();
+        state.activeDayIndex = typeof parsed.activeDayIndex === 'number' ? Math.max(-1, Math.min(parsed.activeDayIndex, trip.days.length - 1)) : -1;
+        state.activeView = parsed.activeView || "flip";
       }
-      const trip = getActiveTrip();
-      state.activeDayIndex = typeof parsed.activeDayIndex === 'number' ? Math.max(-1, Math.min(parsed.activeDayIndex, trip.days.length - 1)) : -1;
-      state.activeView = parsed.activeView || "flip";
       state.googleMapsApiKey = parsed.googleMapsApiKey || "";
     }
 
@@ -1581,6 +1592,7 @@
     }
 
     let activeBookFlipAnim = false;
+    let pendingSharedTrip = null;
 
     function createFlipFoldOverlay(containerEl, curHtml, tgtHtml, dir) {
       const stripIds = (h) => h.replace(/\bid="[^"]*"/g, "");
@@ -2848,10 +2860,20 @@
         </div>
         <p class="text-xs text-flip-muted mb-4">Anyone with this browser link opens a full copy of <strong>${escapeHtml(trip.title)}</strong> with all stops, transit times, and checklists.</p>
 
-        <label class="block text-xs font-semibold mb-1">Shareable Browser Invite Link</label>
-        <div class="flex gap-2 mb-4">
+        <label class="block text-xs font-semibold mb-1">Shareable Browser Invite Link <span class="font-normal text-flip-muted">(${shareUrl.length.toLocaleString()} chars)</span></label>
+        <div class="flex gap-2 mb-2">
           <input id="shareUrlInput" type="text" readonly value="${escapeHtml(shareUrl)}" class="flex-1 px-3 py-2 text-xs bg-flip-paper border border-flip-rule rounded-md font-mono" />
           <button id="copyShareBtn" class="px-3.5 py-2 rounded-md bg-flip-red text-white text-xs font-semibold hover:bg-red-700 shrink-0">Copy Link</button>
+        </div>
+        ${shareUrl.length > 4000 ? `<p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5 mb-3">Note: Long trips (${shareUrl.length.toLocaleString()} chars) may be truncated by some chat apps like WhatsApp. Use <strong>Export Trip File</strong> below if the link gets cut off.</p>` : `<div class="mb-3"></div>`}
+        <div class="flex flex-wrap items-center gap-2 mb-4">
+          <button id="exportTripJsonBtn" class="px-3 py-1.5 rounded-md border border-flip-rule bg-white text-xs font-semibold hover:border-flip-ink flex items-center gap-1.5">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Trip File (.json)
+          </button>
+          <label class="px-3 py-1.5 rounded-md border border-flip-rule bg-white text-xs font-semibold hover:border-flip-ink flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import Trip File
+            <input id="importTripJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
         </div>
 
         <div class="border-t border-flip-rule pt-4">
@@ -2867,6 +2889,40 @@
       `);
 
       document.getElementById("closeModalX").addEventListener("click", closeModal);
+      document.getElementById("exportTripJsonBtn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(compactTripForShare(trip), null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${(trip.title || "flipwander-trip").replace(/[^a-z0-9]+/gi, "_").toLowerCase()}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast("Trip file exported");
+      });
+
+      document.getElementById("importTripJsonInput").addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          const imported = hydrateSharedTrip(parsed);
+          if (!imported || !imported.id || !Array.isArray(imported.days)) throw new Error("Invalid trip file");
+          const idx = state.trips.findIndex(t => t.id === imported.id);
+          if (idx >= 0) state.trips[idx] = imported;
+          else state.trips.unshift(imported);
+          state.activeTripId = imported.id;
+          state.activeDayIndex = -1;
+          state.bookPageIndex = 0;
+          saveState();
+          if (state.user && state.user.uid && fbDb) pushToFirestoreNow();
+          closeModal();
+          renderHeaderAndHero();
+          renderActiveView();
+          showToast(`Imported trip: ${imported.title}`);
+        } catch (err) {
+          showToast("Invalid trip JSON file");
+        }
+      });
+
       document.getElementById("copyShareBtn").addEventListener("click", () => {
         const inp = document.getElementById("shareUrlInput");
         inp.focus();
@@ -4074,10 +4130,10 @@
       }
     }
 
-    window.addEventListener("DOMContentLoaded", () => {
+    window.addEventListener("DOMContentLoaded", async () => {
       setupPWA();
       loadInitialState();
-      tryLoadSharedHash();
+      await tryLoadSharedHash();
       initFirebaseIfConfigured();
       renderHeaderAndHero();
       renderActiveView();
