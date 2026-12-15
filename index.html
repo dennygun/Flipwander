@@ -101,8 +101,22 @@
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-flip-red selection:text-white">
 
-  <!-- Top Masthead & Controls -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-flip-rule">
+  <!-- Flipboard-style Clean Top Bar (Shown in Book Mode on Mobile) -->
+  <header id="flipboardTopBar" class="hidden sticky top-0 z-30 bg-white border-b border-flip-rule">
+    <div class="h-12 px-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-4 overflow-x-auto no-scrollbar">
+        <button id="fbTabCover" class="py-3 text-xs font-extrabold uppercase tracking-wide whitespace-nowrap border-b-2 border-flip-red text-flip-dark">For You</button>
+        <button id="fbTabDaily" class="py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap text-flip-muted hover:text-flip-dark">Daily Edition</button>
+        <button id="fbTabTrip" class="py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap text-flip-muted hover:text-flip-dark truncate max-w-[130px]"></button>
+      </div>
+      <button id="fbTopMenuBtn" title="Trip Menu" class="p-1.5 text-flip-muted hover:text-flip-dark shrink-0">
+        <i data-lucide="more-vertical" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Top Masthead & Controls (Edit / Grid / Map / Desktop) -->
+  <header id="mainHeader" class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-flip-rule">
     <!-- Row 1: Brand & Account/Sync Actions -->
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 shrink-0 cursor-pointer" id="brandHomeBtn">
@@ -173,7 +187,7 @@
   </header>
 
   <!-- Main Workspace -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8">
+  <main id="mainWorkspace" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8">
     <!-- Magazine Cover Strip -->
     <section id="coverBanner" class="mb-6 rounded-xl overflow-hidden bg-white border border-flip-rule magazine-shadow">
       <div class="grid grid-cols-1 md:grid-cols-12">
@@ -565,15 +579,7 @@
     const STORAGE_KEY_PREFIX = "flipwander_v1_";
     // Optional: Paste your Firebase web app config here before uploading index.html to GitHub
     // so everyone you invite connects to the same Firebase project automatically:
-    const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDXk8CNRgSSR4nepFPbgbaifRbXy_peTJM",
-  authDomain: "flipwander-a01e9.firebaseapp.com",
-  projectId: "flipwander-a01e9",
-  storageBucket: "flipwander-a01e9.firebasestorage.app",
-  messagingSenderId: "929637383547",
-  appId: "1:929637383547:web:ce776303d52ac2b80291de",
-  measurementId: "G-T6X8CT85RB"
-};
+    const DEFAULT_FIREBASE_CONFIG = null;
 
     let fbApp = null;
     let fbAuth = null;
@@ -1179,9 +1185,39 @@
       document.getElementById("tripSubtitle").textContent = trip.subtitle;
       document.getElementById("tripCollabBadge").textContent = `${trip.collaborators.length} Collaborators`;
       const isBookMode = state.activeView === "flip";
+      const isMobile = window.innerWidth < 768;
+      const flipBar = document.getElementById("flipboardTopBar");
+      const mainHdr = document.getElementById("mainHeader");
+      const mainWs = document.getElementById("mainWorkspace");
       const coverBanner = document.getElementById("coverBanner");
+
+      if (flipBar && mainHdr) {
+        if (isBookMode && isMobile) {
+          flipBar.classList.remove("hidden");
+          mainHdr.classList.add("hidden");
+        } else {
+          flipBar.classList.add("hidden");
+          mainHdr.classList.remove("hidden");
+        }
+      }
+      if (mainWs) {
+        if (isBookMode && isMobile && state.activeDayIndex === -1) {
+          mainWs.className = "flex-1 w-full mx-auto px-0 py-0 pb-16";
+        } else {
+          mainWs.className = "flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8";
+        }
+      }
+      const fbTabTrip = document.getElementById("fbTabTrip");
+      if (fbTabTrip) fbTabTrip.textContent = trip.title;
+      const fbTabCover = document.getElementById("fbTabCover");
+      const fbTabDaily = document.getElementById("fbTabDaily");
+      if (fbTabCover && fbTabDaily) {
+        const onCover = state.activeDayIndex === -1;
+        fbTabCover.className = `py-3 text-xs font-extrabold uppercase tracking-wide whitespace-nowrap ${onCover ? "border-b-2 border-flip-red text-flip-dark" : "text-flip-muted"}`;
+        fbTabDaily.className = `py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap ${!onCover ? "border-b-2 border-flip-red text-flip-dark" : "text-flip-muted"}`;
+      }
       if (coverBanner) {
-        coverBanner.style.display = (isBookMode && state.activeDayIndex === -1) ? "none" : "";
+        coverBanner.style.display = isBookMode ? "none" : "";
       }
       document.querySelectorAll(".mnav-btn").forEach(b => {
         const active = b.dataset.mnav === state.activeView;
@@ -1328,9 +1364,9 @@
         }).join("");
 
         container.innerHTML = `
-          <div id="bookSpreadContainer" class="${animClass} space-y-0 bg-white border border-flip-rule rounded-xl overflow-hidden magazine-shadow">
+          <div id="bookSpreadContainer" class="${animClass} space-y-0 bg-white md:border md:border-flip-rule md:rounded-xl overflow-hidden md:magazine-shadow">
             <!-- Full-bleed Flipboard Cover Hero -->
-            <div class="relative h-[360px] sm:h-[430px] bg-neutral-900 overflow-hidden">
+            <div class="relative h-[54vh] min-h-[340px] sm:h-[430px] bg-neutral-900 overflow-hidden">
               <img src="${escapeHtml(trip.coverImage || IMG_TOKYO_COVER)}" alt="${escapeHtml(trip.title)}" class="w-full h-full object-cover" />
               <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/20"></div>
 
@@ -1441,20 +1477,21 @@
           }).join("");
 
       container.innerHTML = `
-        <!-- Book Mode Bar -->
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            ${dayPills}
-          </div>
+        <!-- Compact Flipboard Chapter Bar -->
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <button id="backToCoverBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-flip-rule text-xs font-bold text-flip-ink hover:border-flip-ink">
+            <span class="w-4 h-4 bg-flip-red text-white text-[10px] font-editorial font-extrabold flex items-center justify-center rounded-xs">F</span>
+            <span>Cover</span>
+          </button>
           <div class="flex items-center gap-2">
-            <button id="exitBookModeBtn" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-white border border-flip-rule text-xs font-semibold text-flip-ink hover:border-flip-red hover:text-flip-red transition-colors">
-              <i data-lucide="pencil-line" class="w-3.5 h-3.5"></i> Edit Mode
+            <button id="exitBookModeBtn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white border border-flip-rule text-xs font-semibold text-flip-ink hover:border-flip-red hover:text-flip-red transition-colors">
+              <i data-lucide="pencil-line" class="w-3.5 h-3.5"></i> Edit
             </button>
-            <button id="prevSpreadBtn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white border border-flip-rule text-xs font-semibold disabled:opacity-40 hover:border-flip-ink transition-colors">
+            <button id="prevSpreadBtn" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-white border border-flip-rule text-xs font-semibold hover:border-flip-ink transition-colors">
               <i data-lucide="chevron-left" class="w-4 h-4"></i>
             </button>
-            <span class="text-xs font-semibold text-flip-muted">Page ${dayIdx + 1}/${trip.days.length}</span>
-            <button id="nextSpreadBtn" ${dayIdx === trip.days.length - 1 ? "disabled" : ""} class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-flip-dark text-white text-xs font-semibold disabled:opacity-40 hover:bg-neutral-800 transition-colors">
+            <span class="text-xs font-bold text-flip-ink">Day ${dayIdx + 1}/${trip.days.length}</span>
+            <button id="nextSpreadBtn" ${dayIdx === trip.days.length - 1 ? "disabled" : ""} class="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-flip-dark text-white text-xs font-semibold disabled:opacity-40 hover:bg-neutral-800 transition-colors">
               <i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
           </div>
@@ -1525,6 +1562,14 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
 
+      const backToCoverBtn = document.getElementById("backToCoverBtn");
+      if (backToCoverBtn) backToCoverBtn.addEventListener("click", () => {
+        state.flipDirection = "prev";
+        state.activeDayIndex = -1;
+        saveState();
+        renderHeaderAndHero();
+        renderActiveView();
+      });
       const exitBtn = document.getElementById("exitBookModeBtn");
       if (exitBtn) exitBtn.addEventListener("click", () => {
         state.activeView = "edit";
@@ -2475,11 +2520,54 @@
         }
       };
 
-      // 2. Forgiving prefix/typo geocoding via Photon + Nominatim in parallel
-      const [photonRes, nominatimRes] = await Promise.allSettled([
+      // 1b. Direct lat,lng or Google Maps @lat,lng URL paste
+      const coordMatch = q.match(/@?(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/);
+      if (coordMatch) {
+        addUnique({
+          name: `Pinned Location (${parseFloat(coordMatch[1]).toFixed(4)}, ${parseFloat(coordMatch[2]).toFixed(4)})`,
+          subtitle: "Extracted from coordinates / Google Maps link",
+          lat: parseFloat(coordMatch[1]),
+          lng: parseFloat(coordMatch[2])
+        });
+      }
+
+      // 2. Multi-source geocoding: ArcGIS World Geocoder (great for hotels/POIs) + Photon + Nominatim (+ Google Geocode if key set)
+      const queries = [
+        safeFetchJson(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(q)}&f=json&maxLocations=5`),
         safeFetchJson(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5`),
         safeFetchJson(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=5&addressdetails=1`, { headers: { "Accept": "application/json" } })
-      ]);
+      ];
+      if (state.googleMapsApiKey) {
+        queries.push(safeFetchJson(`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&key=${encodeURIComponent(state.googleMapsApiKey)}`));
+      }
+      const [arcgisRes, photonRes, nominatimRes, gmapsRes] = await Promise.allSettled(queries);
+
+      if (gmapsRes && gmapsRes.status === "fulfilled" && gmapsRes.value && Array.isArray(gmapsRes.value.results)) {
+        gmapsRes.value.results.forEach(r => {
+          const loc = r.geometry && r.geometry.location;
+          if (loc) {
+            addUnique({
+              name: (r.formatted_address || q).split(",")[0].trim(),
+              subtitle: r.formatted_address || "Google Maps",
+              lat: Number(loc.lat),
+              lng: Number(loc.lng)
+            });
+          }
+        });
+      }
+
+      if (arcgisRes.status === "fulfilled" && arcgisRes.value && Array.isArray(arcgisRes.value.candidates)) {
+        arcgisRes.value.candidates.forEach(c => {
+          if (c.location && c.address) {
+            addUnique({
+              name: c.address.split(",")[0].trim(),
+              subtitle: c.address,
+              lat: Number(c.location.y),
+              lng: Number(c.location.x)
+            });
+          }
+        });
+      }
 
       if (photonRes.status === "fulfilled" && photonRes.value && Array.isArray(photonRes.value.features)) {
         photonRes.value.features.forEach(f => {
@@ -3222,6 +3310,31 @@
       });
       const mnavProfileBtn = document.getElementById("mnavProfileBtn");
       if (mnavProfileBtn) mnavProfileBtn.addEventListener("click", openAuthModal);
+      const fbTabCover = document.getElementById("fbTabCover");
+      const fbTabDaily = document.getElementById("fbTabDaily");
+      const fbTabTrip = document.getElementById("fbTabTrip");
+      const fbTopMenuBtn = document.getElementById("fbTopMenuBtn");
+      if (fbTabCover) fbTabCover.addEventListener("click", () => {
+        state.activeView = "flip";
+        state.activeDayIndex = -1;
+        saveState();
+        renderHeaderAndHero();
+        renderActiveView();
+      });
+      if (fbTabDaily) fbTabDaily.addEventListener("click", () => {
+        state.activeView = "flip";
+        if (state.activeDayIndex < 0) state.activeDayIndex = 0;
+        saveState();
+        renderHeaderAndHero();
+        renderActiveView();
+      });
+      if (fbTabTrip) fbTabTrip.addEventListener("click", () => {
+        state.activeView = "edit";
+        saveState();
+        renderHeaderAndHero();
+        renderActiveView();
+      });
+      if (fbTopMenuBtn) fbTopMenuBtn.addEventListener("click", openNewTripModal);
       document.getElementById("inviteBtn").addEventListener("click", openInviteModal);
       document.getElementById("settingsBtn").addEventListener("click", openSettingsModal);
       document.getElementById("newTripBtn").addEventListener("click", openNewTripModal);
