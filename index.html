@@ -800,6 +800,7 @@
       trips: createDefaultTrips(),
       activeTripId: "trip_tokyo_2026",
       activeDayIndex: -1,
+      bookPageIndex: 0,
       activeView: "flip",
       flipDirection: "next",
       googleMapsApiKey: ""
@@ -1289,8 +1290,8 @@
         const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
         const viewH = window.innerHeight || document.documentElement.clientHeight;
         const docH = document.documentElement.scrollHeight;
-        // On Flipboard Cover (-1), allow immediate swipe-up anywhere; on Day pages allow generous 110px bottom/top threshold
-        atTopAtStart = scrollTop <= 60;
+        // On Book Mode pages (-1), page is fullscreen so allow immediate swipe up/down anywhere; on Daily Edition allow generous threshold
+        atTopAtStart = (state.activeDayIndex === -1) || (scrollTop <= 60);
         atBottomAtStart = (state.activeDayIndex === -1) || ((viewH + scrollTop) >= (docH - 110));
         tracking = true;
         el.style.transition = "none";
@@ -1326,19 +1327,20 @@
         el.style.transform = "";
         const isMobile = window.innerWidth < 768;
 
+        const stepFn = (state.activeDayIndex === -1) ? flipBookPage : flipDay;
         if (isMobile && Math.abs(deltaY) >= Math.abs(deltaX)) {
-          if (deltaY < -45 && atBottomAtStart) {
-            flipDay(1);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          } else if (deltaY > 45 && atTopAtStart) {
-            flipDay(-1);
+          if (deltaY < -40 && atBottomAtStart) {
+            stepFn(1);
+            if (state.activeDayIndex >= 0) window.scrollTo({ top: 0, behavior: "smooth" });
+          } else if (deltaY > 40 && atTopAtStart) {
+            stepFn(-1);
           }
         } else if (Math.abs(deltaX) > 50 && Math.abs(deltaX) > Math.abs(deltaY)) {
           if (deltaX < -50) {
-            flipDay(1);
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            stepFn(1);
+            if (state.activeDayIndex >= 0) window.scrollTo({ top: 0, behavior: "smooth" });
           } else if (deltaX > 50) {
-            flipDay(-1);
+            stepFn(-1);
           }
         }
       };
@@ -1354,65 +1356,128 @@
         ? (state.flipDirection === "prev" ? "flip-anim-down" : "flip-anim-up")
         : (state.flipDirection === "prev" ? "flip-anim-prev" : "flip-anim-next");
 
-      // PAGE 0: Flipboard Cover Edition (Full-bleed Hero + 2-column Day Tiles)
+      // BOOK MODE MAGAZINE FEED (FOR YOU): Fullscreen Cover + Day 1-2, then 3 Days per Page
       if (state.activeDayIndex === -1) {
-        const dayCards = trip.days.slice(0, 4).map((d, i) => {
+        const maxPage = getMaxBookPage(trip);
+        const pageIdx = Math.max(0, Math.min(state.bookPageIndex || 0, maxPage));
+        state.bookPageIndex = pageIdx;
+
+        const buildSmallDayCard = (d, globalDayIdx) => {
           const firstImg = (d.stops.find(st => st.image) || {}).image || trip.coverImage || IMG_TOKYO_COVER;
           const transit = getDayTransitTotal(d);
           return `
-            <article data-cover-day="${i}" class="cover-day-tile cursor-pointer bg-white border border-flip-rule overflow-hidden card-hover flex flex-col">
-              <div class="h-36 sm:h-44 bg-neutral-200 overflow-hidden relative">
+            <article data-cover-day="${globalDayIdx}" class="cover-day-tile cursor-pointer bg-white overflow-hidden card-hover flex flex-col h-full min-h-0">
+              <div class="flex-1 min-h-0 bg-neutral-200 overflow-hidden relative">
                 <img src="${escapeHtml(firstImg)}" alt="${escapeHtml(d.title)}" class="w-full h-full object-cover" />
-                <span class="absolute top-2 left-2 bg-black/75 text-white text-[10px] font-bold px-2 py-0.5 uppercase tracking-wider">Day ${i + 1}</span>
+                <span class="absolute top-2 left-2 bg-black/75 text-white text-[10px] font-bold px-2 py-0.5 uppercase tracking-wider">Day ${globalDayIdx + 1}</span>
               </div>
-              <div class="p-3 flex-1 flex flex-col justify-between">
+              <div class="p-2.5 sm:p-3 shrink-0 flex flex-col justify-between bg-white">
                 <h3 class="font-editorial text-sm sm:text-base font-bold text-flip-dark leading-snug line-clamp-2">“${escapeHtml(d.title)}”</h3>
-                <div class="mt-2 text-[11px] text-flip-muted flex items-center justify-between">
+                <div class="mt-1.5 text-[11px] text-flip-muted flex items-center justify-between">
                   <span>${d.stops.length} places · ${transit.totalMin}m</span>
                   <span class="font-bold text-flip-ink">⋮</span>
                 </div>
               </div>
             </article>
           `;
-        }).join("");
+        };
 
-        container.innerHTML = `
-          <div id="bookSpreadContainer" class="${animClass} space-y-0 bg-white md:border md:border-flip-rule md:rounded-xl overflow-hidden md:magazine-shadow">
-            <!-- Full-bleed Flipboard Cover Hero -->
-            <div class="relative h-[54vh] min-h-[340px] sm:h-[430px] bg-neutral-900 overflow-hidden">
+        let topHeroHtml = "";
+        let bottomGridHtml = "";
+
+        if (pageIdx === 0) {
+          const firstTwo = trip.days.slice(0, 2);
+          const dayCards = firstTwo.map((d, i) => buildSmallDayCard(d, i)).join("");
+          topHeroHtml = `
+            <div class="flex-1 min-h-0 relative bg-neutral-900 overflow-hidden">
               <img src="${escapeHtml(trip.coverImage || IMG_TOKYO_COVER)}" alt="${escapeHtml(trip.title)}" class="w-full h-full object-cover" />
               <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/20"></div>
 
-              <!-- Top-left Red F Badge + Top-right Quick Settings -->
-              <div class="absolute top-4 left-4 w-12 h-12 bg-flip-red text-white flex items-center justify-center font-editorial font-extrabold text-3xl shadow-lg">F</div>
-              <button id="coverQuickSyncBtn" title="Sync &amp; Settings" class="absolute top-4 right-4 w-9 h-9 rounded-md bg-black/45 backdrop-blur text-white flex items-center justify-center hover:bg-black/70">
-                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-              </button>
+              <div class="absolute top-4 left-4 w-11 h-11 bg-flip-red text-white flex items-center justify-center font-editorial font-extrabold text-2xl shadow-lg">F</div>
+              <div class="absolute top-4 right-4 flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-md bg-black/45 backdrop-blur text-white text-[11px] font-bold tracking-wide">Page 1/${maxPage + 1}</span>
+                <button id="coverQuickSyncBtn" title="Sync &amp; Settings" class="w-9 h-9 rounded-md bg-black/45 backdrop-blur text-white flex items-center justify-center hover:bg-black/70">
+                  <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                </button>
+              </div>
 
-              <!-- Editorial Cover Headline -->
-              <div class="absolute bottom-5 left-4 right-4 sm:left-6 sm:right-6 text-white">
+              <div class="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 text-white">
                 <div class="text-[11px] uppercase tracking-widest font-bold text-red-300 mb-1">${escapeHtml(trip.dates)}</div>
-                <h1 class="font-editorial text-2xl sm:text-4xl font-extrabold leading-tight mb-2">“${escapeHtml(trip.title)}”</h1>
-                <div class="flex items-center justify-between text-xs text-white/80">
-                  <span>${escapeHtml(trip.subtitle.slice(0, 72))}${trip.subtitle.length > 72 ? "..." : ""}</span>
-                  <button id="coverStartFlipBtn" class="ml-3 shrink-0 px-3 py-1.5 rounded-full bg-flip-red text-white font-semibold text-xs hover:bg-red-700">Flip Up ↑</button>
+                <h1 class="font-editorial text-2xl sm:text-4xl font-extrabold leading-tight mb-1.5">“${escapeHtml(trip.title)}”</h1>
+                <div class="flex items-center justify-between gap-2 text-xs text-white/85">
+                  <span class="truncate">${escapeHtml(trip.subtitle)}</span>
+                  ${maxPage > 0 ? `<button id="coverNextPageBtn" class="shrink-0 px-3 py-1.5 rounded-full bg-flip-red text-white font-semibold text-xs hover:bg-red-700 shadow">Flip Up ↑</button>` : ""}
                 </div>
               </div>
             </div>
+          `;
+          if (firstTwo.length > 0) {
+            bottomGridHtml = `
+              <div class="h-[44%] min-h-[185px] shrink-0 grid ${firstTwo.length === 1 ? "grid-cols-1" : "grid-cols-2 divide-x divide-flip-rule"} border-t border-flip-rule bg-white">
+                ${dayCards}
+              </div>
+            `;
+          }
+        } else {
+          const startIdx = 2 + (pageIdx - 1) * 3;
+          const pageDays = trip.days.slice(startIdx, startIdx + 3);
+          const leadDay = pageDays[0];
+          const restDays = pageDays.slice(1);
+          const leadImg = (leadDay.stops.find(st => st.image) || {}).image || trip.coverImage || IMG_TOKYO_COVER;
+          const leadTransit = getDayTransitTotal(leadDay);
 
-            <!-- 2-Column Flipboard Story Grid -->
-            <div class="grid grid-cols-2 divide-x divide-flip-rule border-t border-flip-rule">
-              ${dayCards}
-            </div>
+          topHeroHtml = `
+            <article data-cover-day="${startIdx}" class="cover-day-tile cursor-pointer flex-1 min-h-0 relative bg-neutral-900 overflow-hidden">
+              <img src="${escapeHtml(leadImg)}" alt="${escapeHtml(leadDay.title)}" class="w-full h-full object-cover" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20"></div>
+
+              <div class="absolute top-4 left-4 flex items-center gap-2">
+                <span class="bg-flip-red text-white text-[11px] font-extrabold px-2.5 py-1 uppercase tracking-wider shadow">Day ${startIdx + 1}</span>
+              </div>
+              <div class="absolute top-4 right-4 flex items-center gap-2">
+                <button id="coverPrevPageBtn" class="px-2.5 py-1 rounded-md bg-black/50 backdrop-blur text-white text-[11px] font-semibold hover:bg-black/75">↓ Prev</button>
+                <span class="px-2.5 py-1 rounded-md bg-black/45 backdrop-blur text-white text-[11px] font-bold tracking-wide">Page ${pageIdx + 1}/${maxPage + 1}</span>
+              </div>
+
+              <div class="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 text-white">
+                <div class="text-[11px] uppercase tracking-widest font-bold text-red-300 mb-1">${leadDay.stops.length} places · ${leadTransit.totalMin} min transit</div>
+                <h2 class="font-editorial text-2xl sm:text-3xl font-extrabold leading-tight mb-1.5">“${escapeHtml(leadDay.title)}”</h2>
+                <div class="flex items-center justify-between gap-2 text-xs text-white/85">
+                  <span class="truncate">${escapeHtml(leadDay.editorialNote || "Tap card to open Daily Edition")}</span>
+                  ${pageIdx < maxPage
+                    ? `<button id="coverNextPageBtn" class="shrink-0 px-3 py-1.5 rounded-full bg-flip-red text-white font-semibold text-xs hover:bg-red-700 shadow">Flip Up ↑</button>`
+                    : `<span class="shrink-0 px-2.5 py-1 rounded-full bg-white/20 backdrop-blur text-white font-semibold text-[11px]">Last Page</span>`
+                  }
+                </div>
+              </div>
+            </article>
+          `;
+
+          if (restDays.length > 0) {
+            const restCards = restDays.map((d, j) => buildSmallDayCard(d, startIdx + 1 + j)).join("");
+            bottomGridHtml = `
+              <div class="h-[44%] min-h-[185px] shrink-0 grid ${restDays.length === 1 ? "grid-cols-1" : "grid-cols-2 divide-x divide-flip-rule"} border-t border-flip-rule bg-white">
+                ${restCards}
+              </div>
+            `;
+          }
+        }
+
+        container.innerHTML = `
+          <div id="bookSpreadContainer" style="touch-action: none;" class="${animClass} h-[calc(100dvh-105px)] min-h-[480px] md:h-[calc(100vh-185px)] md:min-h-[560px] md:max-h-[760px] flex flex-col bg-white md:border md:border-flip-rule md:rounded-xl overflow-hidden md:magazine-shadow">
+            ${topHeroHtml}
+            ${bottomGridHtml}
           </div>
         `;
 
         attachFluidSwipe(document.getElementById("bookSpreadContainer"));
-        document.getElementById("coverQuickSyncBtn").addEventListener("click", openSettingsModal);
-        document.getElementById("coverStartFlipBtn").addEventListener("click", () => {
-          flipDay(1);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        });
+        const syncBtn = document.getElementById("coverQuickSyncBtn");
+        if (syncBtn) syncBtn.addEventListener("click", (e) => { e.stopPropagation(); openSettingsModal(); });
+        const nextBtn = document.getElementById("coverNextPageBtn");
+        if (nextBtn) nextBtn.addEventListener("click", (e) => { e.stopPropagation(); flipBookPage(1); });
+        const prevBtn = document.getElementById("coverPrevPageBtn");
+        if (prevBtn) prevBtn.addEventListener("click", (e) => { e.stopPropagation(); flipBookPage(-1); });
+
         container.querySelectorAll(".cover-day-tile").forEach(tile => {
           tile.addEventListener("click", () => {
             state.flipDirection = "next";
@@ -1789,10 +1854,27 @@
       });
     }
 
+    function getMaxBookPage(trip) {
+      if (!trip || !trip.days || trip.days.length <= 2) return 0;
+      return Math.ceil((trip.days.length - 2) / 3);
+    }
+
+    function flipBookPage(delta) {
+      const trip = getActiveTrip();
+      const maxPage = getMaxBookPage(trip);
+      const target = (state.bookPageIndex || 0) + delta;
+      if (target < 0 || target > maxPage) return;
+      state.flipDirection = delta > 0 ? "next" : "prev";
+      state.bookPageIndex = target;
+      saveState();
+      renderHeaderAndHero();
+      renderActiveView();
+    }
+
     function flipDay(delta) {
       const trip = getActiveTrip();
       const target = state.activeDayIndex + delta;
-      if (target < -1 || target >= trip.days.length) return;
+      if (target < 0 || target >= trip.days.length) return;
       state.flipDirection = delta > 0 ? "next" : "prev";
       state.activeDayIndex = target;
       saveState();
@@ -3288,7 +3370,8 @@
 
       document.getElementById("tripSelect").addEventListener("change", (e) => {
         state.activeTripId = e.target.value;
-        state.activeDayIndex = 0;
+        state.activeDayIndex = -1;
+        state.bookPageIndex = 0;
         saveState();
         renderHeaderAndHero();
         renderActiveView();
@@ -3330,6 +3413,7 @@
       if (fbTabCover) fbTabCover.addEventListener("click", () => {
         state.activeView = "flip";
         state.activeDayIndex = -1;
+        state.bookPageIndex = 0;
         saveState();
         renderHeaderAndHero();
         renderActiveView();
