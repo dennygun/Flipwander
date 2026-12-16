@@ -994,39 +994,69 @@
     async function tryLoadSharedHash() {
       const h = window.location.hash || "";
       if (h.startsWith("#s=")) {
-        const shortId = h.slice(3).trim();
-        if (shortId && fbDb) {
+        const rawVal = h.slice(3).trim();
+        let projectId = "";
+        let shortId = rawVal;
+        const dotIdx = rawVal.lastIndexOf(".");
+        if (dotIdx > 0) {
+          projectId = rawVal.slice(0, dotIdx);
+          shortId = rawVal.slice(dotIdx + 1);
+        } else {
           try {
-            const snap = await fbDb.collection("shares").doc(shortId).get();
-            if (snap.exists) {
-              const sharedTrip = hydrateSharedTrip(snap.data());
-              if (sharedTrip && sharedTrip.id && Array.isArray(sharedTrip.days)) {
-                pendingSharedTrip = sharedTrip;
-                const existingIdx = state.trips.findIndex(t => t.id === sharedTrip.id);
-                if (existingIdx >= 0) state.trips[existingIdx] = sharedTrip;
-                else state.trips.unshift(sharedTrip);
-                state.activeTripId = sharedTrip.id;
-                state.activeDayIndex = -1;
-                state.bookPageIndex = 0;
-                state.activeView = "flip";
-                saveState();
-                if (window.history && window.history.replaceState) {
-                  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+            const cfg = getSavedFirebaseConfig();
+            if (cfg && cfg.projectId) projectId = cfg.projectId;
+          } catch (e) {}
+        }
+
+        if (shortId) {
+          try {
+            let rawTrip = null;
+            if (projectId) {
+              const restUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/shares/${encodeURIComponent(shortId)}`;
+              const res = await fetch(restUrl);
+              if (res.ok) {
+                const doc = await res.json();
+                if (doc?.fields?.data?.stringValue) {
+                  rawTrip = JSON.parse(doc.fields.data.stringValue);
                 }
-                renderHeaderAndHero();
-                renderActiveView();
-                showToast(`Loaded shared trip: ${sharedTrip.title}`);
-                return true;
+              } else if (res.status === 403) {
+                showToast("Short link blocked by Firestore rules — owner must allow public read on /shares");
+                return false;
+              } else if (res.status === 404) {
+                showToast("Shared trip link not found");
+                return false;
               }
-            } else {
-              showToast("Shared trip link not found");
+            }
+            if (!rawTrip && fbDb) {
+              const snap = await fbDb.collection("shares").doc(shortId).get();
+              if (snap.exists) {
+                const d = snap.data();
+                rawTrip = d.data ? JSON.parse(d.data) : d;
+              }
+            }
+            const sharedTrip = rawTrip ? hydrateSharedTrip(rawTrip) : null;
+            if (sharedTrip && sharedTrip.id && Array.isArray(sharedTrip.days)) {
+              pendingSharedTrip = sharedTrip;
+              const existingIdx = state.trips.findIndex(t => t.id === sharedTrip.id);
+              if (existingIdx >= 0) state.trips[existingIdx] = sharedTrip;
+              else state.trips.unshift(sharedTrip);
+              state.activeTripId = sharedTrip.id;
+              state.activeDayIndex = -1;
+              state.bookPageIndex = 0;
+              state.activeView = "flip";
+              saveState();
+              if (window.history && window.history.replaceState) {
+                window.history.replaceState(null, "", window.location.pathname + window.location.search);
+              }
+              renderHeaderAndHero();
+              renderActiveView();
+              showToast(`Loaded shared trip: ${sharedTrip.title}`);
+              return true;
             }
           } catch (err) {
             console.warn("Firestore short link read error:", err);
-            showToast("Short link blocked by Firestore rules — ask owner to allow public read on /shares");
+            showToast("Could not load short link: " + (err.message || "Network error"));
           }
-        } else if (!fbDb) {
-          showToast("Firebase not configured to open short link");
         }
         return false;
       }
@@ -3025,14 +3055,18 @@
         btn.disabled = true;
         btn.textContent = "Creating...";
         try {
+          const cfg = getSavedFirebaseConfig();
+          const projId = (cfg && cfg.projectId) || (fbApp && fbApp.options && fbApp.options.projectId) || "";
           const chars = "abcdefghijkmnpqrstuvwxyz23456789";
           let shortId = "";
           for (let i = 0; i < 6; i++) shortId += chars[Math.floor(Math.random() * chars.length)];
-          const payload = JSON.parse(JSON.stringify(compactTripForShare(trip)));
-          payload.sharedAt = new Date().toISOString();
-          payload.ownerUid = state.user.uid;
+          const payload = {
+            data: JSON.stringify(compactTripForShare(trip)),
+            sharedAt: new Date().toISOString(),
+            ownerUid: state.user.uid
+          };
           await fbDb.collection("shares").doc(shortId).set(payload);
-          const shortUrl = `${baseUrl}#s=${shortId}`;
+          const shortUrl = projId ? `${baseUrl}#s=${projId}.${shortId}` : `${baseUrl}#s=${shortId}`;
           inp.value = shortUrl;
           if (badge) badge.textContent = `(${shortUrl.length} chars)`;
           if (hint) {
