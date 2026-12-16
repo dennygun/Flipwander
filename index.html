@@ -318,9 +318,13 @@
       for (const [token, val] of Object.entries(PRESET_IMAGES)) {
         if (img === val) return token;
       }
-      // Strip oversized inline base64 strings from URL hash so share links stay short & reliable
-      if (img.startsWith("data:") && img.length > 1000) return "";
       return img;
+    }
+
+    function compactImageRefForShare(img) {
+      const c = compactImageRef(img);
+      if (c.startsWith("data:") && c.length > 1000) return "";
+      return c;
     }
 
     function hydrateImageRef(img) {
@@ -330,10 +334,10 @@
 
     function compactTripForShare(trip) {
       const clone = JSON.parse(JSON.stringify(trip));
-      clone.coverImage = compactImageRef(clone.coverImage);
+      clone.coverImage = compactImageRefForShare(clone.coverImage);
       (clone.days || []).forEach(d => {
         (d.stops || []).forEach(st => {
-          st.image = compactImageRef(st.image);
+          st.image = compactImageRefForShare(st.image);
         });
       });
       return clone;
@@ -2275,7 +2279,7 @@
             ` : "";
 
             return `
-              <article data-open-stop="${dayIdx}:${idx}" class="place-detail-trigger cursor-pointer bg-white border border-flip-rule rounded-xl overflow-hidden magazine-shadow">
+              <article class="bg-white border border-flip-rule rounded-xl overflow-hidden magazine-shadow">
                 ${imgBlock}
                 <div class="p-5">
                   <div class="flex items-start justify-between gap-3">
@@ -2846,6 +2850,22 @@
     // =========================================================================
     // 9. MODALS: SIGN IN, INVITE/SHARE, ADD/EDIT STOP, NEW TRIP, MAPS SETTINGS
     // =========================================================================
+    function downloadJsonFile(filename, obj) {
+      const jsonStr = JSON.stringify(obj, null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 3000);
+    }
+
     function openAuthModal() {
       const hasFirebase = Boolean(fbAuth);
       const signedInHtml = state.user ? `
@@ -2873,8 +2893,17 @@
           </p>
         </div>
       ` : `
-        <div class="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
-          <strong>Local-only mode:</strong> Tap <strong>Sync</strong> in the top bar to paste your Firebase config and enable Google Sign-In.
+        <div class="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
+          <div><strong>Local-only mode:</strong> Google cloud sync requires a Firebase config in <strong>Sync</strong>.</div>
+          <div>To continue your itinerary on another phone or PC without Firebase, send yourself a Transfer Link or Backup file:</div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" id="authTransferLinkBtn" class="px-2.5 py-1.5 rounded bg-flip-dark text-white text-[11px] font-semibold hover:bg-neutral-800">Copy Transfer Link</button>
+            <button type="button" id="authExportAllBtn" class="px-2.5 py-1.5 rounded border border-amber-300 bg-white text-amber-950 text-[11px] font-semibold hover:bg-amber-100">Export All Trips (.json)</button>
+            <label class="px-2.5 py-1.5 rounded border border-amber-300 bg-white text-amber-950 text-[11px] font-semibold hover:bg-amber-100 cursor-pointer">
+              Import Backup
+              <input id="authImportAllInput" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
         </div>
         <form id="authForm" class="space-y-3">
           <div>
@@ -2907,6 +2936,55 @@
       `);
 
       document.getElementById("closeModalX").addEventListener("click", closeModal);
+      const transferBtn = document.getElementById("authTransferLinkBtn");
+      if (transferBtn) {
+        transferBtn.addEventListener("click", async () => {
+          const trip = getActiveTrip();
+          const baseUrl = window.location.href.split("#")[0];
+          const hashPart = await encodeTripToBestHash(trip);
+          const url = `${baseUrl}${hashPart}`;
+          try { await navigator.clipboard.writeText(url); } catch (e) {}
+          showToast("Transfer link copied! Open it on your other device.");
+        });
+      }
+      const expAllBtn = document.getElementById("authExportAllBtn");
+      if (expAllBtn) {
+        expAllBtn.addEventListener("click", () => {
+          const backup = { flipwanderBackup: true, trips: state.trips.map(compactTripForShare), activeTripId: state.activeTripId };
+          downloadJsonFile("flipwander-all-trips.json", backup);
+          showToast("All trips exported");
+        });
+      }
+      const impAllInp = document.getElementById("authImportAllInput");
+      if (impAllInp) {
+        impAllInp.addEventListener("change", async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            const parsed = JSON.parse(await file.text());
+            if (parsed.flipwanderBackup && Array.isArray(parsed.trips)) {
+              state.trips = parsed.trips.map(hydrateSharedTrip);
+              state.activeTripId = parsed.activeTripId || state.trips[0].id;
+            } else if (parsed.id && Array.isArray(parsed.days)) {
+              const t = hydrateSharedTrip(parsed);
+              const idx = state.trips.findIndex(x => x.id === t.id);
+              if (idx >= 0) state.trips[idx] = t; else state.trips.unshift(t);
+              state.activeTripId = t.id;
+            } else {
+              throw new Error("Invalid backup");
+            }
+            state.activeDayIndex = -1;
+            state.bookPageIndex = 0;
+            saveState();
+            closeModal();
+            renderHeaderAndHero();
+            renderActiveView();
+            showToast("Trips restored on this device!");
+          } catch (err) {
+            showToast("Invalid backup file");
+          }
+        });
+      }
       const signOutBtn = document.getElementById("signOutBtn");
       if (signOutBtn) {
         signOutBtn.addEventListener("click", async () => {
@@ -3090,12 +3168,8 @@
       });
 
       document.getElementById("exportTripJsonBtn").addEventListener("click", () => {
-        const blob = new Blob([JSON.stringify(compactTripForShare(trip), null, 2)], { type: "application/json" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `${(trip.title || "flipwander-trip").replace(/[^a-z0-9]+/gi, "_").toLowerCase()}.json`;
-        a.click();
-        URL.revokeObjectURL(a.href);
+        const fname = `${(trip.title || "flipwander-trip").replace(/[^a-z0-9]+/gi, "_").toLowerCase()}.json`;
+        downloadJsonFile(fname, compactTripForShare(trip));
         showToast("Trip file exported");
       });
 
