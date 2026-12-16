@@ -4068,11 +4068,414 @@
       });
     }
 
+    async function ensurePdfJsLoaded() {
+      if (window.pdfjsLib) return window.pdfjsLib;
+      await new Promise((resolve, reject) => {
+        const sc = document.createElement("script");
+        sc.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+        sc.onload = resolve;
+        sc.onerror = () => reject(new Error("Failed to load PDF reader library"));
+        document.head.appendChild(sc);
+      });
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      return window.pdfjsLib;
+    }
+
+    async function extractTextFromPdfFile(file) {
+      const pdfjs = await ensurePdfJsLoaded();
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjs.getDocument({ data: buf }).promise;
+      const pageTexts = [];
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const lines = [];
+        let curLine = [];
+        let lastY = null;
+        for (const item of content.items) {
+          const y = item.transform ? Math.round(item.transform[5]) : 0;
+          if (lastY !== null && Math.abs(y - lastY) > 5) {
+            if (curLine.length) lines.push(curLine.join(" ").trim());
+            curLine = [];
+          }
+          if (item.str && item.str.trim()) curLine.push(item.str.trim());
+          lastY = y;
+        }
+        if (curLine.length) lines.push(curLine.join(" ").trim());
+        pageTexts.push(lines.filter(Boolean).join("\n"));
+      }
+      return pageTexts.join("\n\n");
+    }
+
+    function inferStopCategory(text) {
+      const low = (text || "").toLowerCase();
+      if (/\b(hotel|resort|ryokan|hostel|inn|check-in|check in|stay|airbnb|villa)\b/.test(low)) return "Stay";
+      if (/\b(ramen|cafe|coffee|dinner|lunch|breakfast|restaurant|izakaya|sushi|bbq|yatai|food|eat|bistro|bakery)\b/.test(low)) return "Food";
+      if (/\b(airport|flight|train|shinkansen|station|bus|ferry|transfer|drive|taxi|subway|metro)\b/.test(low)) return "Transit";
+      return "Sightseeing";
+    }
+
+    function parseItineraryHeuristic(rawText, fallbackTitle) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let title = (fallbackTitle || "Imported Trip").replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim();
+      if (lines.length && lines[0].length >= 4 && lines[0].length <= 70 && !/^day\s*\d+/i.test(lines[0])) {
+        title = lines[0];
+      }
+
+      let startDate = "";
+      const isoMatch = rawText.match(/\b(202\d-\d{2}-\d{2})\b/);
+      if (isoMatch) {
+        startDate = isoMatch[1];
+      } else {
+        const mdyMatch = rawText.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})(?:,?\s*(202\d))?\b/i);
+        if (mdyMatch) {
+          const yr = mdyMatch[3] || new Date().getFullYear();
+          const parsed = new Date(`${mdyMatch[1]} ${mdyMatch[2]}, ${yr}`);
+          if (!isNaN(parsed.getTime())) {
+            startDate = parsed.toISOString().slice(0, 10);
+          }
+        }
+      }
+
+      const days = [];
+      let currentDay = null;
+      const dayHeaderRe = /^(?:day|hari|d)\s*(\d{1,2})(?:\s*[:\-–—.|]\s*(.*))?$/i;
+      const timePrefixRe = /^(\d{1,2}:\d{2}(?:\s*[AP]M)?(?:\s*[-–]\s*\d{1,2}:\d{2}(?:\s*[AP]M)?)?|Morning|Afternoon|Evening|Night)\s*[:\-–—|]?\s+(.+)$/i;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const dm = line.match(dayHeaderRe);
+        if (dm) {
+          const dayNum = parseInt(dm[1], 10);
+          const topic = (dm[2] || "").trim() || `Day ${dayNum} Exploration`;
+          currentDay = {
+            id: `d${days.length + 1}_` + Date.now(),
+            title: topic.slice(0, 80),
+            editorialNote: "Imported from PDF itinerary.",
+            stops: []
+          };
+          days.push(currentDay);
+          continue;
+        }
+
+        if (!currentDay) {
+          if (i === 0 && line === title) continue;
+          currentDay = {
+            id: `d1_` + Date.now(),
+            title: "Day 1 Exploration",
+            editorialNote: "Imported from PDF itinerary.",
+            stops: []
+          };
+          days.push(currentDay);
+        }
+
+        const cleaned = line.replace(/^[•\-*▪▸]\s+|^\d+[.)]\s+/, "").trim();
+        if (cleaned.length < 3 || /^page\s+\d+/i.test(cleaned)) continue;
+
+        let timeStr = "09:00 AM";
+        let rest = cleaned;
+        const tm = cleaned.match(timePrefixRe);
+        if (tm) {
+          timeStr = tm[1].trim();
+          rest = tm[2].trim();
+        }
+
+        const parts = rest.split(/\s+[–—-]\s+|:\s+/);
+        const name = parts[0].trim().slice(0, 90);
+        const notes = parts.slice(1).join(" - ").trim();
+        if (!name || name.length < 2) continue;
+
+        currentDay.stops.push({
+          id: `s${days.length}_${currentDay.stops.length + 1}_` + Date.now(),
+          name,
+          time: timeStr,
+          category: inferStopCategory(rest),
+          lat: 0,
+          lng: 0,
+          cost: 0,
+          notes,
+          image: "",
+          transitModeToNext: "transit"
+        });
+      }
+
+      if (days.length === 0) {
+        days.push({ id: "d1_" + Date.now(), title: "Day 1 Exploration", editorialNote: "Imported from PDF.", stops: [] });
+      }
+
+      let datesLabel = `${days.length} ${days.length === 1 ? "Day" : "Days"}`;
+      if (startDate) {
+        const sD = new Date(startDate + "T00:00:00");
+        const eD = new Date(sD.getTime());
+        eD.setDate(eD.getDate() + days.length - 1);
+        datesLabel = formatTripDateRange(startDate, eD.toISOString().slice(0, 10)).label;
+      }
+
+      return {
+        id: "trip_" + Date.now(),
+        title,
+        subtitle: "Imported automatically from PDF itinerary.",
+        startDate,
+        dates: datesLabel,
+        currency: "USD",
+        currencySymbol: "$",
+        coverImage: IMG_TOKYO_COVER,
+        collaborators: [state.user ? state.user.name : "You"],
+        days,
+        checklist: [{ id: "ck1", text: "Verify imported bookings & times", category: "Bookings", done: false }],
+        expenses: []
+      };
+    }
+
+    async function parseItineraryWithGemini(rawText, apiKey, fallbackTitle) {
+      const prompt = `Extract a structured travel itinerary JSON from the text below. Return ONLY valid JSON matching this schema:
+{
+  "title": "Trip Title",
+  "subtitle": "Short editorial tagline",
+  "startDate": "YYYY-MM-DD or empty string",
+  "currency": "USD",
+  "currencySymbol": "$",
+  "days": [
+    {
+      "title": "Descriptive Day Topic",
+      "editorialNote": "1-sentence day summary",
+      "stops": [
+        {
+          "name": "Place or Activity Name",
+          "time": "09:00 AM",
+          "category": "Sightseeing | Food | Stay | Transit",
+          "cost": 0,
+          "notes": "Brief note",
+          "transitModeToNext": "transit | walking | driving"
+        }
+      ]
+    }
+  ]
+}
+
+ITINERARY TEXT:
+${rawText.slice(0, 28000)}`;
+
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
+        })
+      });
+      if (!res.ok) throw new Error("Gemini API error " + res.status);
+      const data = await res.json();
+      const textOut = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const cleanedJson = textOut.replace(/^```json\s*|```$/gi, "").trim();
+      const parsed = JSON.parse(cleanedJson);
+      const days = (parsed.days || []).map((d, di) => ({
+        id: `d${di + 1}_` + Date.now(),
+        title: d.title || `Day ${di + 1} Exploration`,
+        editorialNote: d.editorialNote || "Imported by AI.",
+        stops: (d.stops || []).map((st, si) => ({
+          id: `s${di + 1}_${si + 1}_` + Date.now(),
+          name: st.name || "Stop",
+          time: st.time || "09:00 AM",
+          category: st.category || "Sightseeing",
+          lat: 0,
+          lng: 0,
+          cost: Number(st.cost) || 0,
+          notes: st.notes || "",
+          image: "",
+          transitModeToNext: st.transitModeToNext || "transit"
+        }))
+      }));
+      if (days.length === 0) throw new Error("No days parsed");
+      const startDate = parsed.startDate || "";
+      let datesLabel = `${days.length} ${days.length === 1 ? "Day" : "Days"}`;
+      if (startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+        const sD = new Date(startDate + "T00:00:00");
+        const eD = new Date(sD.getTime());
+        eD.setDate(eD.getDate() + days.length - 1);
+        datesLabel = formatTripDateRange(startDate, eD.toISOString().slice(0, 10)).label;
+      }
+      return {
+        id: "trip_" + Date.now(),
+        title: parsed.title || fallbackTitle || "AI Imported Trip",
+        subtitle: parsed.subtitle || "Curated from your uploaded itinerary.",
+        startDate,
+        dates: datesLabel,
+        currency: parsed.currency || "USD",
+        currencySymbol: parsed.currencySymbol || "$",
+        coverImage: IMG_TOKYO_COVER,
+        collaborators: [state.user ? state.user.name : "You"],
+        days,
+        checklist: [{ id: "ck1", text: "Verify imported bookings & times", category: "Bookings", done: false }],
+        expenses: []
+      };
+    }
+
+    function openPdfImportModal() {
+      const savedGeminiKey = safeGetStorage(STORAGE_KEY_PREFIX + "gemini_key") || "";
+      let parsedTripPreview = null;
+
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-widest text-flip-red">Auto-Build Itinerary</div>
+            <h2 class="font-editorial text-2xl font-bold">Import PDF Itinerary</h2>
+          </div>
+          <button id="closeModalX" class="p-1 text-flip-muted hover:text-flip-ink"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+
+        <div class="space-y-3">
+          <label class="block border-2 border-dashed border-flip-rule hover:border-flip-red rounded-xl p-5 text-center cursor-pointer bg-flip-paper/60 transition-colors">
+            <i data-lucide="file-text" class="w-8 h-8 mx-auto text-flip-red mb-2"></i>
+            <div id="pdfFileLabel" class="text-sm font-bold text-flip-dark">Tap to choose a PDF itinerary (.pdf or .txt)</div>
+            <div class="text-[11px] text-flip-muted mt-1">Reads days, times, and places automatically in your browser</div>
+            <input id="pdfItineraryInput" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain" class="hidden" />
+          </label>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1">Or Paste Itinerary Text</label>
+            <textarea id="pdfRawTextInput" rows="3" placeholder="Day 1: Fukuoka Arrival\n09:00 AM - Fukuoka Airport\n12:00 PM - Hakata Ramen..." class="w-full px-3 py-2 text-xs border border-flip-rule rounded-md"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1">Gemini AI Key <span class="font-normal text-flip-muted">(Optional — leave blank for instant built-in parser)</span></label>
+            <input id="pdfGeminiKeyInput" type="password" value="${escapeHtml(savedGeminiKey)}" placeholder="AIza... (from Google AI Studio, saved locally)" class="w-full px-3 py-2 text-xs border border-flip-rule rounded-md" />
+          </div>
+
+          <div id="pdfParseStatus" class="hidden text-xs font-semibold px-3 py-2 rounded-md bg-flip-paper border border-flip-rule"></div>
+
+          <div id="pdfPreviewBox" class="hidden p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+            <div id="pdfPreviewTitle" class="font-editorial text-lg font-bold text-emerald-950"></div>
+            <div id="pdfPreviewMeta" class="text-xs text-emerald-800"></div>
+            <button id="pdfCreateTripBtn" class="w-full py-2.5 rounded-md bg-flip-red text-white text-xs font-semibold hover:bg-red-700">Create Trip in FlipWander</button>
+          </div>
+
+          <button id="pdfAnalyzeBtn" class="w-full py-2.5 rounded-md bg-flip-dark text-white text-xs font-semibold hover:bg-neutral-800 flex items-center justify-center gap-1.5">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+            <span>Read &amp; Build Itinerary</span>
+          </button>
+        </div>
+      `);
+
+      if (window.lucide) lucide.createIcons();
+      document.getElementById("closeModalX").addEventListener("click", closeModal);
+
+      const fileInp = document.getElementById("pdfItineraryInput");
+      const textInp = document.getElementById("pdfRawTextInput");
+      const fileLabel = document.getElementById("pdfFileLabel");
+      const statusEl = document.getElementById("pdfParseStatus");
+      const previewBox = document.getElementById("pdfPreviewBox");
+      let selectedFile = null;
+
+      fileInp.addEventListener("change", () => {
+        selectedFile = fileInp.files && fileInp.files[0];
+        if (selectedFile) fileLabel.textContent = `Selected: ${selectedFile.name}`;
+      });
+
+      document.getElementById("pdfAnalyzeBtn").addEventListener("click", async () => {
+        const gKey = document.getElementById("pdfGeminiKeyInput").value.trim();
+        if (gKey) safeSetStorage(STORAGE_KEY_PREFIX + "gemini_key", gKey);
+        else try { localStorage.removeItem(STORAGE_KEY_PREFIX + "gemini_key"); } catch (e) {}
+
+        let rawText = textInp.value.trim();
+        const fallbackTitle = selectedFile ? selectedFile.name : "Imported Trip";
+
+        if (!rawText && !selectedFile) {
+          showToast("Choose a PDF file or paste itinerary text first");
+          return;
+        }
+
+        statusEl.classList.remove("hidden");
+        previewBox.classList.add("hidden");
+
+        try {
+          if (selectedFile && !rawText) {
+            if (/\.pdf$/i.test(selectedFile.name) || selectedFile.type === "application/pdf") {
+              statusEl.textContent = "Reading PDF pages...";
+              rawText = await extractTextFromPdfFile(selectedFile);
+            } else {
+              rawText = await selectedFile.text();
+            }
+            textInp.value = rawText.slice(0, 12000);
+          }
+
+          if (!rawText || rawText.trim().length < 10) {
+            statusEl.textContent = "Could not extract text from this PDF (it may be a scanned image). Try pasting the text above.";
+            return;
+          }
+
+          let tripObj = null;
+          if (gKey) {
+            statusEl.textContent = "Reading itinerary with Gemini AI...";
+            try {
+              tripObj = await parseItineraryWithGemini(rawText, gKey, fallbackTitle);
+            } catch (aiErr) {
+              console.warn("Gemini parse failed, falling back to built-in parser:", aiErr);
+              statusEl.textContent = "AI key failed — using built-in smart parser...";
+              tripObj = parseItineraryHeuristic(rawText, fallbackTitle);
+            }
+          } else {
+            statusEl.textContent = "Extracting days & places...";
+            tripObj = parseItineraryHeuristic(rawText, fallbackTitle);
+          }
+
+          // Geocode up to 20 stops so Route Map & Transit Times work immediately
+          const allStops = [];
+          tripObj.days.forEach(d => d.stops.forEach(st => allStops.push(st)));
+          const toGeocode = allStops.slice(0, 20);
+          for (let i = 0; i < toGeocode.length; i++) {
+            statusEl.textContent = `Finding map coordinates (${i + 1}/${toGeocode.length}): ${toGeocode[i].name}...`;
+            try {
+              const hits = await searchPlacesNative(toGeocode[i].name);
+              if (hits && hits.length > 0) {
+                toGeocode[i].lat = hits[0].lat;
+                toGeocode[i].lng = hits[0].lng;
+              }
+            } catch (e) {}
+          }
+
+          parsedTripPreview = tripObj;
+          const totalStops = allStops.length;
+          statusEl.classList.add("hidden");
+          document.getElementById("pdfPreviewTitle").textContent = tripObj.title;
+          document.getElementById("pdfPreviewMeta").textContent = `${tripObj.days.length} days · ${totalStops} places extracted${tripObj.dates ? ` · ${tripObj.dates}` : ""}`;
+          previewBox.classList.remove("hidden");
+        } catch (err) {
+          console.error(err);
+          statusEl.textContent = "Error reading file: " + (err.message || "Unknown error");
+        }
+      });
+
+      document.getElementById("pdfCreateTripBtn").addEventListener("click", () => {
+        if (!parsedTripPreview) return;
+        state.trips.unshift(parsedTripPreview);
+        state.activeTripId = parsedTripPreview.id;
+        state.activeDayIndex = -1;
+        state.bookPageIndex = 0;
+        state.activeView = "flip";
+        saveState();
+        if (state.user && state.user.uid && fbDb) pushToFirestoreNow();
+        closeModal();
+        renderHeaderAndHero();
+        renderActiveView();
+        showToast(`Created trip: ${parsedTripPreview.title}`);
+      });
+    }
+
     function openNewTripModal() {
       openModal(`
         <div class="flex items-center justify-between mb-3">
           <h2 class="font-editorial text-2xl font-bold">Create New Trip Issue</h2>
           <button id="closeModalX" class="p-1 text-flip-muted hover:text-flip-ink"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="mb-4 p-3 rounded-xl bg-flip-paper border border-flip-rule flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-flip-dark">Have a PDF Itinerary?</div>
+            <div class="text-[11px] text-flip-muted">Upload a PDF and let FlipWander build the days &amp; stops automatically.</div>
+          </div>
+          <button type="button" id="openPdfImportBtn" class="px-3 py-2 rounded-md bg-flip-dark text-white text-xs font-semibold hover:bg-neutral-800 shrink-0 flex items-center gap-1.5">
+            <i data-lucide="file-up" class="w-3.5 h-3.5 text-flip-red"></i> Import PDF
+          </button>
         </div>
         <form id="newTripForm" class="space-y-3">
           <div>
@@ -4098,6 +4501,8 @@
         </form>
       `);
       document.getElementById("closeModalX").addEventListener("click", closeModal);
+      const pdfBtn = document.getElementById("openPdfImportBtn");
+      if (pdfBtn) pdfBtn.addEventListener("click", openPdfImportModal);
       const startInp = document.getElementById("ntStartDate");
       const endInp = document.getElementById("ntEndDate");
       const summaryEl = document.getElementById("ntDateSummary");
