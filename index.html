@@ -3881,7 +3881,6 @@
       const dateStr = getDayDateLabel(trip, dayIdx, true);
       const qEncoded = encodeURIComponent(stop.name);
       const tripAdvisorUrl = `https://www.tripadvisor.com/Search?q=${qEncoded}`;
-      const tripComUrl = `https://www.trip.com/search/result?keyword=${qEncoded}`;
       const gmapsUrl = (typeof stop.lat === "number" && typeof stop.lng === "number")
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.name)}%20${stop.lat},${stop.lng}`
         : `https://www.google.com/maps/search/?api=1&query=${qEncoded}`;
@@ -3955,20 +3954,13 @@
             <section>
               <h2 class="font-editorial text-xl font-bold text-flip-dark mb-2">Reviews &amp; Traveler Guides</h2>
               <p class="text-xs text-flip-muted mb-3">Read live traveler ratings, photos, and recent reviews directly on:</p>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <a href="${tripAdvisorUrl}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-3 rounded-xl border border-flip-rule bg-white hover:border-emerald-600 transition-colors">
                   <div>
                     <div class="text-xs font-bold text-emerald-700">TripAdvisor</div>
                     <div class="text-[11px] text-flip-muted">Reviews &amp; Photos</div>
                   </div>
                   <i data-lucide="external-link" class="w-4 h-4 text-emerald-700"></i>
-                </a>
-                <a href="${tripComUrl}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-3 rounded-xl border border-flip-rule bg-white hover:border-blue-600 transition-colors">
-                  <div>
-                    <div class="text-xs font-bold text-blue-700">Trip.com</div>
-                    <div class="text-[11px] text-flip-muted">Ratings &amp; Deals</div>
-                  </div>
-                  <i data-lucide="external-link" class="w-4 h-4 text-blue-700"></i>
                 </a>
                 <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-3 rounded-xl border border-flip-rule bg-white hover:border-flip-red transition-colors">
                   <div>
@@ -4063,7 +4055,7 @@
         if (info.summary) {
           sumEl.innerHTML = `${escapeHtml(info.summary)}${info.wikiUrl ? ` <a href="${escapeHtml(info.wikiUrl)}" target="_blank" rel="noopener noreferrer" class="text-flip-red font-semibold hover:underline">Read more on Wikipedia →</a>` : ""}`;
         } else {
-          sumEl.textContent = `${stop.name} is listed under ${stop.category} for Day ${dayIdx + 1}. Tap TripAdvisor, Trip.com, or Google Maps below for live traveler reviews and visitor photos.`;
+          sumEl.textContent = `${stop.name} is listed under ${stop.category} for Day ${dayIdx + 1}. Tap TripAdvisor or Google Maps below for live traveler reviews and visitor photos.`;
         }
         if (info.photos.length > 0 && photosEl) {
           const extraHtml = info.photos.map(url => `
