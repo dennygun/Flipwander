@@ -252,6 +252,57 @@
     }
     @media(min-width:761px) and (max-width:1050px){.fw-trip-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+    /* 2.0 screen-by-screen experience */
+    .fw-view{max-width:1160px;margin:0 auto;padding:8px 0 54px}
+    .fw-view-intro{display:flex;align-items:end;justify-content:space-between;gap:24px;padding:20px 2px 26px;margin-bottom:22px;border-bottom:1px solid var(--fw-line)}
+    .fw-view-intro h1{font:600 clamp(32px,4vw,48px)/1.08 'Playfair Display',Georgia,serif;letter-spacing:-1.2px;margin:9px 0 7px;color:var(--fw-ink)}
+    .fw-view-intro p{max-width:610px;color:var(--fw-muted);font-size:13px;line-height:1.75;margin:0}
+    .fw-view-meta{flex:none;border:1px solid var(--fw-line);background:var(--fw-white);border-radius:999px;padding:9px 14px;color:var(--fw-green);font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase}
+    .fw-view-edit>div:first-of-type{margin-bottom:22px}
+    .fw-view-edit aside>div,.fw-view-checklist>div,.fw-view-budget>div>div,.fw-view-grid .grid-story-card,.fw-view-edit article{border:1px solid var(--fw-line)!important;border-radius:12px!important;background:var(--fw-white)!important;box-shadow:0 8px 24px rgba(32,41,35,.045)!important}
+    .fw-view-edit aside>div{padding:25px!important}
+    .fw-view-edit aside h2{font-size:29px!important;line-height:1.15}
+    .fw-view-edit article{overflow:hidden}
+    .fw-view-edit article img,.fw-view-grid img{transition:transform .45s ease}
+    .fw-view-edit article:hover img,.fw-view-grid .grid-story-card:hover img{transform:scale(1.035)}
+    .fw-view-edit .day-pill{border-radius:6px!important;padding:10px 14px!important}
+    .fw-view-edit #addDayBtn{border-radius:6px!important;padding:10px 14px!important}
+    .fw-view-edit #backToBookBtn{border-radius:6px!important;padding:10px 14px!important;background:var(--fw-green)!important}
+    .fw-view-edit #spreadAddStopBtn,.fw-view-edit #bottomAddStopBtn{border-radius:7px!important}
+    .fw-view-edit #bottomAddStopBtn{border:1px dashed #aeb8aa!important;background:#f9f8f3!important}
+    .fw-view-flip #bookSpreadContainer{border-radius:12px!important;box-shadow:0 12px 38px rgba(32,41,35,.08)!important}
+    .fw-view-grid .grid-story-card{border-radius:12px!important}
+    .fw-view-grid .grid-story-card>div:first-child>div:first-child{height:205px!important}
+    .fw-view-grid .grid-story-card h3{font-size:22px!important;line-height:1.2}
+    .fw-view-map #mapContainer,.fw-view-map .leaflet-container{border-radius:12px!important}
+    .fw-view-checklist>div{max-width:900px!important;padding:28px!important}
+    .fw-view-checklist #addChecklistForm{padding:15px;background:#f4f3ed;border:1px solid var(--fw-line);border-radius:10px}
+    .fw-view-checklist [data-check-id]{width:18px;height:18px;accent-color:var(--fw-green)}
+    .fw-view-checklist [data-check-id]+span{font-size:13px}
+    .fw-view-budget>div{max-width:1080px!important;gap:18px!important}
+    .fw-view-budget>div>div{padding:24px!important}
+    .fw-view-budget form{background:#f8f7f2!important}
+    .fw-view-budget h3{font-size:22px!important}
+    .fw-view input,.fw-view select,.fw-view textarea{border-radius:7px!important;min-height:40px}
+    .fw-view button{transition:background .18s ease,border-color .18s ease,transform .18s ease}
+    .fw-view button:focus-visible,.fw-view a:focus-visible,.fw-view input:focus-visible{outline:2px solid var(--fw-green);outline-offset:2px}
+    @media(max-width:760px){
+      .fw-view{padding:0 0 30px}
+      .fw-view-intro{display:block;padding:18px 4px 19px;margin-bottom:17px}
+      .fw-view-intro h1{font-size:35px;margin:8px 0 6px}
+      .fw-view-intro p{font-size:12px;line-height:1.65}
+      .fw-view-meta{display:inline-flex;margin-top:12px;padding:7px 10px;font-size:9px}
+      .fw-view-edit aside>div,.fw-view-checklist>div,.fw-view-budget>div>div{padding:18px!important}
+      .fw-view-edit>div:first-of-type{gap:10px}
+      .fw-view-edit .day-pill{padding:9px 11px!important;font-size:10px}
+      .fw-view-grid .grid-story-card>div:first-child>div:first-child{height:155px!important}
+      .fw-view-grid .grid-story-card{grid-template-columns:112px minmax(0,1fr)!important}
+      .fw-view-grid .grid-story-card h3{font-size:17px!important}
+      .fw-view-checklist #addChecklistForm{display:grid;grid-template-columns:1fr auto}
+      .fw-view-checklist #newCheckText{grid-column:1/-1}
+      .fw-view-budget>div{gap:12px!important}
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-flip-red selection:text-white">
@@ -1651,6 +1702,28 @@
       document.getElementById("statTravelers").textContent = `${trip.collaborators.length} Travelers`;
     }
 
+    function applyEditorialViewFrame(container) {
+      const view = state.activeView;
+      container.classList.add("fw-view", "fw-view-" + view);
+      if (view === "home" || (view === "flip" && state.activeDayIndex === -1)) return;
+      const trip = getActiveTrip();
+      const stops = (trip.days || []).reduce((n, day) => n + ((day.stops || []).length), 0);
+      const day = trip.days[Math.max(0, Math.min(state.activeDayIndex, (trip.days || []).length - 1))];
+      const copy = {
+        edit: ["THE ITINERARY STUDIO", "Shape each day.", "Arrange places, refine the rhythm, and keep every detail of the journey in one place.", (trip.days || []).length + " days · " + stops + " places"],
+        flip: ["YOUR TRAVEL JOURNAL", day ? day.title : trip.title, day ? (day.editorialNote || "A day of discoveries, collected into one travel story.") : "Turn your itinerary into a beautiful guide to take along.", "DAY " + (state.activeDayIndex + 1) + " OF " + (trip.days || []).length],
+        grid: ["THE PLACE COLLECTION", "Every place, at a glance.", "Browse the places in your itinerary and jump straight into any day's story.", stops + " curated places"],
+        map: ["THE ROUTE ATLAS", "See how it all connects.", "Explore the geography of your trip, compare daily routes, and keep each stop in context.", stops + " mapped places"],
+        checklist: ["BEFORE YOU GO", "The details that make it easy.", "Keep bookings, packing, transit and travel essentials on track.", (trip.checklist || []).filter(x => x.done).length + " of " + (trip.checklist || []).length + " complete"],
+        budget: ["THE TRIP LEDGER", "Know where it goes.", "Track shared expenses and keep the cost of the journey transparent.", (trip.expenses || []).length + " recorded expenses"]
+      }[view];
+      if (!copy) return;
+      const intro = document.createElement("section");
+      intro.className = "fw-view-intro";
+      intro.innerHTML = '<div><div class="fw-eyebrow">' + copy[0] + '</div><h1>' + escapeHtml(copy[1]) + '</h1><p>' + escapeHtml(copy[2]) + '</p></div><div class="fw-view-meta">' + escapeHtml(copy[3]) + '</div>';
+      container.prepend(intro);
+    }
+
     function renderActiveView() {
       const container = document.getElementById("viewContainer");
       if (state.activeView === "home") {
@@ -1669,6 +1742,7 @@
         renderBudgetView(container);
       }
 
+      applyEditorialViewFrame(container);
       if (window.lucide) lucide.createIcons();
       hydrateWeatherBadges(container);
     }
