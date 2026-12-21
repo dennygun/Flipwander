@@ -1328,7 +1328,7 @@
         }
         const trip = getActiveTrip();
         state.activeDayIndex = typeof parsed.activeDayIndex === 'number' ? Math.max(-1, Math.min(parsed.activeDayIndex, trip.days.length - 1)) : -1;
-        state.activeView = parsed.activeView || "flip";
+        state.activeView = parsed.activeView || "home";
       }
       state.googleMapsApiKey = parsed.googleMapsApiKey || "";
     }
@@ -1691,7 +1691,7 @@
           <div class="fw-trip-body"><div class="fw-trip-title">${escapeHtml(trip.title)}</div>
             <div class="fw-trip-meta"><span>${escapeHtml(dateLabel(trip))}</span><span>${(trip.days || []).length} days</span></div>
             <div class="fw-progress"><i style="width:${pct}%"></i></div>
-            <div class="fw-trip-foot"><span>${stopCount} places planned</span><span class="fw-trip-status">${pct === 100 ? "Ready to go" : pct + "% planned"}</span></div>
+            <div class="fw-trip-foot"><span>${stopCount} places planned</span><span class="fw-trip-status">${pct === 100 ? "All days planned" : pct + "% planned"}</span></div>
           </div></article>`;
       }).join("");
       container.innerHTML = `<div class="fw-home">
