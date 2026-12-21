@@ -177,6 +177,82 @@
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
   </style>
+  <style id="flipwander-20-design-system">
+    :root{--fw-paper:#F5F2EB;--fw-ink:#202923;--fw-green:#294B3B;--fw-sage:#DFE6DC;--fw-rust:#B96C4C;--fw-line:#E4E0D7;--fw-white:#FFFEFA}
+    #mainHeader{background:rgba(255,254,250,.94);border-color:var(--fw-line)}
+    #mainHeader .max-w-7xl{max-width:1240px}
+    #brandHomeBtn .bg-flip-red{border-radius:10px;background:var(--fw-green)}
+    #mainNav{gap:5px}
+    .nav-tab{border-radius:999px!important;padding:9px 13px!important}
+    #mainWorkspace{max-width:1240px}
+    #coverBanner,.magazine-shadow{border-radius:12px;box-shadow:0 8px 28px rgba(32,41,35,.07),0 1px 3px rgba(32,41,35,.04)}
+    #coverBanner{border-color:var(--fw-line)}
+    #mobileBottomNav{background:rgba(255,254,250,.96);color:#777D73;border-color:var(--fw-line);backdrop-filter:blur(16px);box-shadow:0 -5px 24px rgba(32,41,35,.06)}
+    #mobileBottomNav .mnav-btn{color:#777D73}
+    #mobileBottomNav .mnav-btn.text-white{color:var(--fw-green)!important;border-color:var(--fw-green)!important}
+    #mobileBottomNav button{min-width:40px}
+    #toast{background:var(--fw-green)}
+    #modalContent{border-radius:14px}
+    .fw-home{max-width:1160px;margin:0 auto;padding:12px 0 54px}
+    .fw-home-hero{display:grid;grid-template-columns:1fr 1.05fr;gap:44px;align-items:center;padding:38px 0 48px}
+    .fw-eyebrow{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--fw-rust);font-weight:700}
+    .fw-home-title{font:600 clamp(42px,5vw,66px)/1.08 'Playfair Display',Georgia,serif;letter-spacing:-1.8px;margin:16px 0}
+    .fw-home-title em{color:var(--fw-green);font-weight:500}
+    .fw-home-copy{max-width:450px;color:#777D73;font-size:14px;line-height:1.85}
+    .fw-home-actions{display:flex;gap:11px;flex-wrap:wrap;margin-top:26px}
+    .fw-home-btn{border:1px solid transparent;border-radius:7px;padding:13px 18px;font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+    .fw-home-btn-primary{background:var(--fw-green);color:white}
+    .fw-home-btn-primary:hover{background:#203d30;transform:translateY(-1px)}
+    .fw-home-btn-secondary{background:transparent;border-color:#cfcfc4;color:var(--fw-ink)}
+    .fw-home-photo{height:370px;min-height:280px;border-radius:11px;overflow:hidden;position:relative;background-position:center;background-size:cover;box-shadow:0 12px 32px rgba(32,41,35,.12)}
+    .fw-home-photo:after{content:'';position:absolute;inset:35% 0 0;background:linear-gradient(transparent,rgba(15,30,22,.62))}
+    .fw-home-photo-note{position:absolute;z-index:1;bottom:22px;left:24px;color:white}
+    .fw-home-photo-note small{display:block;font-size:10px;letter-spacing:1.7px;text-transform:uppercase;opacity:.88;margin-bottom:5px}
+    .fw-home-photo-note strong{font:500 27px 'Playfair Display',Georgia,serif}
+    .fw-home-photo-count{position:absolute;z-index:1;right:17px;top:17px;background:#fffefae8;border-radius:30px;padding:8px 12px;font-size:9px;letter-spacing:1px}
+    .fw-section-head{display:flex;justify-content:space-between;align-items:end;gap:15px;margin:20px 0 18px}
+    .fw-section-head h2{font:600 30px 'Playfair Display',Georgia,serif;margin:6px 0 0}
+    .fw-trip-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+    .fw-trip-card{background:var(--fw-white);border:1px solid var(--fw-line);border-radius:10px;overflow:hidden;cursor:pointer;transition:transform .2s,box-shadow .2s}
+    .fw-trip-card:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(32,41,35,.10)}
+    .fw-trip-image{height:164px;background-size:cover;background-position:center;position:relative}
+    .fw-trip-image:after{content:'';position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgba(16,27,23,.62))}
+    .fw-trip-image span{position:absolute;z-index:1;bottom:13px;left:15px;color:white;font-size:9px;letter-spacing:1.2px;text-transform:uppercase}
+    .fw-trip-body{padding:16px 17px 17px}
+    .fw-trip-title{font:600 20px 'Playfair Display',Georgia,serif;line-height:1.25}
+    .fw-trip-meta{display:flex;justify-content:space-between;gap:8px;color:#777D73;font-size:10px;margin-top:8px}
+    .fw-progress{height:3px;background:#e9e7df;border-radius:4px;margin-top:17px;overflow:hidden}
+    .fw-progress i{display:block;height:100%;background:var(--fw-green)}
+    .fw-trip-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:10px;color:#777D73}
+    .fw-trip-status{color:var(--fw-green);font-weight:700}
+    .fw-inspiration{margin:54px 0 25px;background:var(--fw-sage);border-radius:11px;padding:28px 32px;display:flex;justify-content:space-between;align-items:center;gap:20px}
+    .fw-inspiration h3{font:600 25px 'Playfair Display',Georgia,serif;margin:7px 0}
+    .fw-inspiration p{font-size:12px;color:#657267;margin:0;line-height:1.6}
+    .fw-empty{padding:40px 24px;text-align:center;background:var(--fw-white);border:1px dashed #cfcfc4;border-radius:12px;color:#777D73}
+    @media(max-width:760px){
+      #mainHeader .max-w-7xl:first-child{height:58px}
+      #mainNav{gap:3px}
+      .nav-tab{padding:8px 10px!important}
+      .fw-home{padding:0 0 30px}
+      .fw-home-hero{grid-template-columns:1fr;gap:22px;padding:25px 0 28px}
+      .fw-home-title{font-size:48px;margin:13px 0}
+      .fw-home-photo{height:270px;min-height:270px}
+      .fw-section-head{margin-top:14px}
+      .fw-section-head h2{font-size:26px}
+      .fw-trip-grid{grid-template-columns:1fr;gap:12px}
+      .fw-trip-card{display:grid;grid-template-columns:116px minmax(0,1fr)}
+      .fw-trip-image{height:100%;min-height:155px}
+      .fw-trip-body{padding:14px}
+      .fw-trip-title{font-size:18px}
+      .fw-trip-meta{font-size:9px}
+      .fw-progress{margin-top:13px}
+      .fw-inspiration{margin:35px 0 12px;padding:23px;display:block}
+      .fw-inspiration .fw-home-btn{margin-top:17px}
+      #mobileBottomNav{height:64px;padding-bottom:env(safe-area-inset-bottom)}
+    }
+    @media(min-width:761px) and (max-width:1050px){.fw-trip-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+  </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-flip-red selection:text-white">
 
@@ -244,6 +320,9 @@
     <!-- Row 3: Navigation Tabs -->
     <div class="max-w-7xl mx-auto px-3 sm:px-6 border-t border-flip-rule/60 flex items-center justify-between overflow-x-auto">
       <nav class="flex items-center gap-1 sm:gap-2 py-1.5" id="mainNav">
+        <button data-view="home" class="nav-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors">
+          <i data-lucide="compass" class="w-4 h-4"></i> My Journeys
+        </button>
         <button data-view="flip" class="nav-tab px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors">
           <i data-lucide="book-open" class="w-4 h-4"></i> Book Mode
         </button>
@@ -332,8 +411,11 @@
 
   <!-- Flipboard-style Dark Bottom Nav Bar (Mobile) -->
   <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-flip-dark text-neutral-400 border-t border-neutral-800 h-14 flex items-center justify-around px-2">
-    <button data-mnav="flip" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1 px-3 text-white">
-      <i data-lucide="home" class="w-5 h-5"></i>
+    <button data-mnav="home" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1 px-3 text-white">
+      <i data-lucide="compass" class="w-5 h-5"></i>
+    </button>
+    <button data-mnav="flip" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1 px-3">
+      <i data-lucide="book-open" class="w-5 h-5"></i>
     </button>
     <button data-mnav="grid" class="mnav-btn flex flex-col items-center justify-center gap-0.5 py-1 px-3">
       <i data-lucide="layout-grid" class="w-5 h-5"></i>
@@ -1037,7 +1119,7 @@
       activeTripId: "trip_tokyo_2026",
       activeDayIndex: -1,
       bookPageIndex: 0,
-      activeView: "flip",
+      activeView: "home",
       flipDirection: "next",
       googleMapsApiKey: ""
     };
@@ -1549,7 +1631,7 @@
         fbTabDaily.className = `py-3 text-xs font-bold uppercase tracking-wide whitespace-nowrap ${!onCover ? "border-b-2 border-flip-red text-flip-dark" : "text-flip-muted"}`;
       }
       if (coverBanner) {
-        coverBanner.style.display = isBookMode ? "none" : "";
+        coverBanner.style.display = (isBookMode || state.activeView === "home") ? "none" : "";
       }
       document.querySelectorAll(".mnav-btn").forEach(b => {
         const active = b.dataset.mnav === state.activeView;
@@ -1571,7 +1653,9 @@
 
     function renderActiveView() {
       const container = document.getElementById("viewContainer");
-      if (state.activeView === "flip") {
+      if (state.activeView === "home") {
+        renderHomeView(container);
+      } else if (state.activeView === "flip") {
         renderFlipView(container);
       } else if (state.activeView === "edit") {
         renderEditView(container);
@@ -1587,6 +1671,54 @@
 
       if (window.lucide) lucide.createIcons();
       hydrateWeatherBadges(container);
+    }
+
+
+    function renderHomeView(container) {
+      const active = getActiveTrip();
+      const stopsTotal = trip => (trip.days || []).reduce((n, day) => n + ((day.stops || []).length), 0);
+      const progressOf = trip => {
+        const days = trip.days || [];
+        if (!days.length) return 0;
+        return Math.round((days.filter(day => (day.stops || []).length > 0).length / days.length) * 100);
+      };
+      const dateLabel = trip => trip.dates || (trip.startDate ? new Date(trip.startDate + "T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}) : "Dates to be decided");
+      const cards = state.trips.map(trip => {
+        const pct = progressOf(trip), stopCount = stopsTotal(trip);
+        const destinations = [...new Set((trip.days || []).flatMap(day => (day.stops || []).map(stop => (stop.name || "").split(",").slice(-1)[0].trim()).filter(Boolean)))].slice(0,2).join(" · ");
+        return `<article class="fw-trip-card" data-home-trip="${escapeHtml(trip.id)}" tabindex="0" role="button" aria-label="Open ${escapeHtml(trip.title)}">
+          <div class="fw-trip-image" style="background-image:url('${escapeHtml(trip.coverImage || IMG_TOKYO_COVER)}')"><span>${escapeHtml(destinations || "Your next destination")}</span></div>
+          <div class="fw-trip-body"><div class="fw-trip-title">${escapeHtml(trip.title)}</div>
+            <div class="fw-trip-meta"><span>${escapeHtml(dateLabel(trip))}</span><span>${(trip.days || []).length} days</span></div>
+            <div class="fw-progress"><i style="width:${pct}%"></i></div>
+            <div class="fw-trip-foot"><span>${stopCount} places planned</span><span class="fw-trip-status">${pct === 100 ? "Ready to go" : pct + "% planned"}</span></div>
+          </div></article>`;
+      }).join("");
+      container.innerHTML = `<div class="fw-home">
+        <section class="fw-home-hero"><div><div class="fw-eyebrow">Your world, well explored</div>
+          <h1 class="fw-home-title">Make room for<br><em>the journey.</em></h1>
+          <p class="fw-home-copy">Thoughtful travel planning, beautiful itineraries, and all the little details that turn a trip into a story worth remembering.</p>
+          <div class="fw-home-actions"><button class="fw-home-btn fw-home-btn-primary" id="fwCreateTrip">＋ &nbsp; Plan a journey</button><button class="fw-home-btn fw-home-btn-secondary" id="fwExploreTrips">Explore journeys</button></div>
+        </div><div class="fw-home-photo" style="background-image:url('${escapeHtml(active.coverImage || IMG_TOKYO_COVER)}')">
+          <div class="fw-home-photo-count">FEATURED JOURNEY</div><div class="fw-home-photo-note"><small>${escapeHtml(active.dates || "Your travel collection")}</small><strong>${escapeHtml(active.title || "Your next journey")}</strong></div>
+        </div></section>
+        <section id="fwJourneys"><div class="fw-section-head"><div><div class="fw-eyebrow">Your travel collection</div><h2>Journeys in progress</h2></div><span class="fw-trip-status">${state.trips.length} saved ${state.trips.length === 1 ? "journey" : "journeys"}</span></div>
+          ${cards ? `<div class="fw-trip-grid">${cards}</div>` : `<div class="fw-empty">Your travel collection is ready for its first journey.</div>`}
+        </section>
+        <section class="fw-inspiration"><div><div class="fw-eyebrow">A good trip starts somewhere</div><h3>Where will the next story take you?</h3><p>Collect places, shape your route, and bring every detail together.</p></div><button class="fw-home-btn fw-home-btn-primary" id="fwCreateTripBottom">Find inspiration ↗</button></section>
+      </div>`;
+      const create = () => openNewTripModal();
+      document.getElementById("fwCreateTrip").addEventListener("click", create);
+      document.getElementById("fwCreateTripBottom").addEventListener("click", create);
+      document.getElementById("fwExploreTrips").addEventListener("click", () => document.getElementById("fwJourneys").scrollIntoView({behavior:"smooth",block:"start"}));
+      container.querySelectorAll("[data-home-trip]").forEach(card => {
+        const openTrip = () => {
+          state.activeTripId = card.dataset.homeTrip; state.activeDayIndex = -1; state.bookPageIndex = 0; state.activeView = "flip";
+          saveState(); renderHeaderAndHero(); renderActiveView(); window.scrollTo({top:0,behavior:"smooth"});
+        };
+        card.addEventListener("click", openTrip);
+        card.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openTrip(); } });
+      });
     }
 
     // =========================================================================
@@ -5245,7 +5377,7 @@ ${rawText.slice(0, 28000)}`;
       });
 
       document.getElementById("brandHomeBtn").addEventListener("click", () => {
-        state.activeView = "flip";
+        state.activeView = "home";
         saveState();
         renderHeaderAndHero();
         renderActiveView();
