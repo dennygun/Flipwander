@@ -1,0 +1,81 @@
+name: FlipWander validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - ".github/workflows/validate.yml"
+  push:
+    branches: [flipwander-2.0-redesign]
+    paths:
+      - "index.html"
+      - ".github/workflows/validate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check inline JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, re.I)
+          inline = [script for script in scripts if script.strip()]
+          if not inline:
+              raise SystemExit("No inline JavaScript found")
+          for index, script in enumerate(inline):
+              Path(f"/tmp/flipwander-inline-{index}.js").write_text(script, encoding="utf-8")
+          print(f"Extracted {len(inline)} inline script blocks")
+          PY
+          for file in /tmp/flipwander-inline-*.js; do
+            node --check "$file"
+          done
+      - name: Check core app views and navigation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          required = [
+              'data-view="home"', 'data-view="flip"', 'data-view="edit"',
+              'data-view="grid"', 'data-view="map"', 'data-view="checklist"',
+              'data-view="budget"', 'data-mnav="home"', 'function renderHomeView',
+              'function renderActiveView', 'function saveState', 'function tryLoadSharedHash'
+          ]
+          missing = [item for item in required if item not in html]
+          if missing:
+              raise SystemExit("Missing required app hooks: " + ", ".join(missing))
+
+          class IdChecker(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = set()
+                  self.duplicates = set()
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key == "id" and value:
+                          if value in self.ids:
+                              self.duplicates.add(value)
+                          self.ids.add(value)
+
+          parser = IdChecker()
+          parser.feed(html)
+          if parser.duplicates:
+              raise SystemExit("Duplicate static HTML IDs: " + ", ".join(sorted(parser.duplicates)))
+          print("Core views, navigation, persistence hooks, and static IDs passed")
+          PY
